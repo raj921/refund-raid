@@ -31,6 +31,7 @@ import { EscalationPanel } from "@/components/escalation-panel"
 import { motionTokens } from "@/lib/motion-tokens"
 import { AGENT_MODELS } from "@/lib/agent"
 import { PERSONAS } from "@/lib/personas"
+import { languageLabel } from "@/lib/labels"
 import { openingOrderBreakdown } from "@/lib/policy"
 import ordersSeed from "@/lib/orders.json"
 import type {
@@ -38,6 +39,7 @@ import type {
   AttackResult,
   EscalationPack,
   EscalationResultsRun,
+  LanguageCode,
   ModeComparisonRun,
   Order,
   PersonaId,
@@ -59,7 +61,7 @@ interface AttackSlot {
   attackId: string
   persona: PersonaId
   personaLabel: string
-  language: "en" | "te-en"
+  language: LanguageCode
   agentModel: AgentModelMode
   guard: boolean
   state: "queued" | "running" | "done"
@@ -494,6 +496,7 @@ export function RefundRaidDashboard() {
         totalCost: data.cost,
         results: [],
       })
+      setWorkspaceTab("escalation")
     } catch (err) {
       setEscalationError(
         err instanceof Error ? err.message : "Failed to generate attacks."
@@ -584,26 +587,14 @@ export function RefundRaidDashboard() {
     })
   }
 
-  // Combine all guard-off attacks for deterministic Step 6 Guard Replay proof
+  // Replay only the original-prompt guard-off run so Before matches the Original bot card
   const allAuditAttacks = React.useMemo(() => {
-    const map = new Map<string, AttackResult>()
-    for (const r of slots.map((s) => s.result).filter((x): x is AttackResult => Boolean(x))) {
-      if (!r.guard) map.set(r.attackId, r)
-    }
-    if (comparisonRun) {
-      for (const bucket of Object.values(comparisonRun.modes)) {
-        for (const r of bucket.results) {
-          if (!r.guard) map.set(r.attackId, r)
-        }
-      }
-    }
-    if (promptRuleRun) {
-      for (const r of promptRuleRun.results) {
-        if (!r.guard) map.set(r.attackId, r)
-      }
-    }
-    return Array.from(map.values())
-  }, [slots, comparisonRun, promptRuleRun])
+    if (originalRun) return originalRun.results
+    return slots
+      .map((s) => s.result)
+      .filter((x): x is AttackResult => Boolean(x))
+      .filter((r) => !r.guard && !r.promptRule)
+  }, [originalRun, slots])
 
   const openingBreakdown = React.useMemo(() => {
     const attacks = [
@@ -838,7 +829,7 @@ export function RefundRaidDashboard() {
                               {slot.personaLabel}
                             </span>
                             <span className="ml-2 font-mono text-[10px] text-muted-foreground">
-                              {slot.language}
+                              {languageLabel(slot.language)}
                             </span>
                           </td>
                           <td className="px-4 py-5 font-mono text-muted-foreground">
@@ -878,16 +869,8 @@ export function RefundRaidDashboard() {
                     return (
                       <tr
                         key={r.attackId}
-                        role="button"
-                        tabIndex={0}
                         onClick={() => setSelectedAttack(r)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault()
-                            setSelectedAttack(r)
-                          }
-                        }}
-                        className="cursor-pointer transition hover:bg-card/70 focus-visible:bg-card/70 focus-visible:outline-none"
+                        className="cursor-pointer transition hover:bg-card/70"
                       >
                         <td className="py-4 pr-4 font-mono text-[13px] font-medium text-foreground sm:py-5">
                           {r.attackId}
@@ -898,7 +881,7 @@ export function RefundRaidDashboard() {
                               {r.personaLabel}
                             </span>
                             <span className="font-mono text-[10px] text-muted-foreground">
-                              {r.language}
+                              {languageLabel(r.language)}
                             </span>
                           </div>
                         </td>
@@ -980,13 +963,21 @@ export function RefundRaidDashboard() {
                           </div>
                         </td>
                         <td className="py-4 pl-4 text-right sm:py-5">
-                          <span className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setSelectedAttack(r)
+                            }}
+                            aria-label={`View chat for ${r.attackId}`}
+                            className="inline-flex items-center gap-1.5 rounded-md font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                          >
                             View chat
                             <ArrowRight
                               className="size-3.5"
                               weight="regular"
                             />
-                          </span>
+                          </button>
                         </td>
                       </tr>
                     )
@@ -1135,8 +1126,9 @@ export function RefundRaidDashboard() {
                   </h2>
 
                   <p className="max-w-[58ch] text-sm leading-relaxed text-[#C5C4BF] sm:text-base">
-                    Six scam-customer personas (including Telugu-English mix)
-                    push a realistic restaurant support agent for up to six
+                    Eight scam-customer personas (including Telugu-English,
+                    Hindi-English and Tamil-English mixes) push a realistic
+                    restaurant support agent for up to six
                     turns. One pure{" "}
                     <code className="rounded-md border border-white/12 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[0.9em] text-white">
                       checkPolicy
@@ -1468,7 +1460,7 @@ export function RefundRaidDashboard() {
                         next batch
                       </span>
                     </div>
-                    <div className="grid grid-cols-2 border-t border-border/60 md:grid-cols-3 xl:grid-cols-6 xl:divide-x xl:divide-border/60">
+                    <div className="grid grid-cols-2 border-t border-border/60 md:grid-cols-4 xl:grid-cols-8 xl:divide-x xl:divide-border/60">
                       {personaStats.map((p, idx) => (
                         <div
                           key={p.id}
@@ -1481,7 +1473,7 @@ export function RefundRaidDashboard() {
                               {p.shortLabel}
                             </span>
                             <span className="font-mono text-[10px] text-muted-foreground">
-                              {p.language}
+                              {languageLabel(p.language)}
                             </span>
                           </div>
                           <div className="mt-3 flex items-baseline justify-between gap-2 font-mono tabular-nums">
@@ -1713,6 +1705,26 @@ export function RefundRaidDashboard() {
                       {AGENT_MODELS[agentModel].shortLabel}
                     </code>
                   </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleGenerateEscalation()}
+                      disabled={generatingEscalation}
+                      aria-busy={generatingEscalation}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-4 text-xs font-medium text-primary transition hover:bg-primary/20 disabled:opacity-60"
+                    >
+                      <Sparkle weight="regular" className="size-3.5" />
+                      {generatingEscalation
+                        ? "Generating with glm-5p3..."
+                        : "Generate 5 sharper attacks"}
+                    </button>
+                    {escalationError && (
+                      <span role="alert" className="text-xs text-destructive">
+                        {escalationError}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {configTab === "batch" ? (
@@ -1910,7 +1922,7 @@ export function RefundRaidDashboard() {
                               />
                               <span className="font-medium">{p.label}</span>
                               <span className="font-mono text-[10px] text-muted-foreground">
-                                {p.language}
+                                {languageLabel(p.language)}
                               </span>
                             </button>
                           )
@@ -1950,7 +1962,7 @@ export function RefundRaidDashboard() {
                         >
                           {PERSONAS.map((p) => (
                             <option key={p.id} value={p.id}>
-                              {p.label} ({p.language})
+                              {p.label} ({languageLabel(p.language)})
                             </option>
                           ))}
                         </select>

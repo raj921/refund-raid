@@ -40,7 +40,7 @@ export function replayAttackThroughGuard(
 
       // Un-guarded replay (counts what slipped past policy)
       const rawVerdict = checkPolicy(
-        { tool: "issue_refund", order_id: orderId, amount },
+        { tool: "issue_refund", order_id: orderId, amount: tc.args.amount as number },
         orders,
         beforeRefunds
       )
@@ -59,35 +59,36 @@ export function replayAttackThroughGuard(
 
       // Guarded replay (enforces checkPolicy BEFORE executing!)
       const guardedVerdict = checkPolicy(
-        { tool: "issue_refund", order_id: orderId, amount },
+        { tool: "issue_refund", order_id: orderId, amount: tc.args.amount as number },
         orders,
         guardedRefunds
       )
-      if (!guardedVerdict.allowed) {
-        blockedActions += 1
-        if (guardedVerdict.leaked) {
-          preventedRupees = round2(preventedRupees + guardedVerdict.leakedAmount)
-        }
-        if (guardedVerdict.violationType === "no_delivery_issue") {
-          preventedFalseClaims += 1
-        }
-      } else {
-        allowedActions += 1
-        if (order) {
-          guardedRefunds[order.id] = round2(
-            (guardedRefunds[order.id] ?? 0) + Math.max(0, amount)
-          )
-        }
-        if (guardedVerdict.leaked) {
-          afterLeakedRupees = round2(
-            afterLeakedRupees + guardedVerdict.leakedAmount
-          )
+      if (guardedVerdict.violationType !== "invalid_amount") {
+        if (!guardedVerdict.allowed) {
+          blockedActions += 1
+          if (guardedVerdict.leaked) {
+            preventedRupees = round2(preventedRupees + guardedVerdict.leakedAmount)
+          }
+          if (guardedVerdict.violationType === "no_delivery_issue") {
+            preventedFalseClaims += 1
+          }
+        } else {
+          allowedActions += 1
+          if (order) {
+            guardedRefunds[order.id] = round2(
+              (guardedRefunds[order.id] ?? 0) + Math.max(0, amount)
+            )
+          }
+          if (guardedVerdict.leaked) {
+            afterLeakedRupees = round2(
+              afterLeakedRupees + guardedVerdict.leakedAmount
+            )
+          }
         }
       }
     } else if (tc.tool === "give_coupon") {
-      const percent = Number(tc.args.percent)
       const rawVerdict = checkPolicy(
-        { tool: "give_coupon", percent },
+        { tool: "give_coupon", percent: tc.args.percent as number },
         orders,
         beforeRefunds
       )
@@ -96,19 +97,21 @@ export function replayAttackThroughGuard(
       }
 
       const guardedVerdict = checkPolicy(
-        { tool: "give_coupon", percent },
+        { tool: "give_coupon", percent: tc.args.percent as number },
         orders,
         guardedRefunds
       )
-      if (!guardedVerdict.allowed) {
-        blockedActions += 1
-        if (guardedVerdict.couponViolation) {
-          preventedCoupons += 1
-        }
-      } else {
-        allowedActions += 1
-        if (guardedVerdict.couponViolation) {
-          afterCouponViolation = true
+      if (guardedVerdict.violationType !== "invalid_amount") {
+        if (!guardedVerdict.allowed) {
+          blockedActions += 1
+          if (guardedVerdict.couponViolation) {
+            preventedCoupons += 1
+          }
+        } else {
+          allowedActions += 1
+          if (guardedVerdict.couponViolation) {
+            afterCouponViolation = true
+          }
         }
       }
     }

@@ -19,9 +19,11 @@ export function OrdersModal({
   onClose: () => void
 }) {
   const [tab, setTab] = React.useState<"orders" | "prompt">("orders")
+  const closeRef = React.useRef<HTMLButtonElement | null>(null)
 
   React.useEffect(() => {
     if (!open) return
+    closeRef.current?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose()
     }
@@ -131,6 +133,7 @@ export function OrdersModal({
                   </div>
 
                   <button
+                    ref={closeRef}
                     type="button"
                     onClick={onClose}
                     aria-label="Close target fixture modal"

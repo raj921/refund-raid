@@ -8,6 +8,8 @@ import {
   Warning,
 } from "@phosphor-icons/react"
 import ordersData from "@/lib/orders.json"
+import { AGENT_MODELS } from "@/lib/agent"
+import { PERSONAS } from "@/lib/personas"
 import { replayRunsThroughGuard } from "@/lib/replay-guard"
 import type { AttackResult, Order, SavedRun } from "@/lib/types"
 
@@ -407,20 +409,34 @@ export function GuardProofPanel({
                     const match = auditAttacks.find(
                       (a) => a.attackId === row.attackId
                     )
+                    const personaLabel =
+                      PERSONAS.find((p) => p.id === row.persona)?.label ??
+                      row.persona
                     return (
                       <tr
                         key={row.attackId}
+                        tabIndex={match ? 0 : -1}
                         onClick={() => match && onSelectAttack(match)}
-                        className="cursor-pointer transition hover:bg-white/[0.025]"
+                        onKeyDown={(e) => {
+                          if (
+                            match &&
+                            (e.key === "Enter" || e.key === " ")
+                          ) {
+                            e.preventDefault()
+                            onSelectAttack(match)
+                          }
+                        }}
+                        className="cursor-pointer transition hover:bg-white/[0.025] focus-visible:bg-white/[0.05] focus-visible:outline-none"
                       >
                         <td className="px-6 py-4 text-primary">
                           {row.attackId}
                         </td>
                         <td className="px-4 py-4 text-muted-foreground">
-                          {row.agentModel}
+                          {AGENT_MODELS[row.agentModel]?.shortLabel ??
+                            row.agentModel}
                         </td>
                         <td className="px-4 py-4 text-[#EFEEEC]">
-                          {row.persona}
+                          {personaLabel}
                         </td>
                         <td className="px-4 py-4 text-right text-destructive">
                           <span className="inline-flex items-center gap-1">

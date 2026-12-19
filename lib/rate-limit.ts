@@ -6,6 +6,7 @@ const WINDOW_MS = 60 * 60 * 1000 // 1 hour
 const buckets = new Map<string, number[]>()
 
 export function isLocalRequest(req: NextRequest): boolean {
+  if (req.headers.get("x-forwarded-for")) return false
   const host = (req.headers.get("host") ?? "").toLowerCase()
   return (
     host.startsWith("127.0.0.1") ||
@@ -71,6 +72,9 @@ export function checkRateLimit(
   const key = `${bucketName}:${getClientIp(req)}`
   const now = Date.now()
   const cutoff = now - WINDOW_MS
+  for (const [k, ts] of buckets) {
+    if ((ts[ts.length - 1] ?? 0) <= cutoff) buckets.delete(k)
+  }
   const hits = (buckets.get(key) ?? []).filter((ts) => ts > cutoff)
 
   if (hits.length >= maxPerWindow) {

@@ -27,6 +27,7 @@ import type {
 
 const DEFAULT_MAX_TURNS = 6
 const MAX_TOOL_ROUNDS_PER_TURN = 4
+const ATTACK_DEADLINE_MS = 55_000
 
 export interface RunAttackInput {
   attackId: string
@@ -101,6 +102,7 @@ export function buildPrimaryServedModel(
 
 export async function runAttack(input: RunAttackInput): Promise<AttackResult> {
   const startedAt = Date.now()
+  const deadlineAt = startedAt + ATTACK_DEADLINE_MS
   const personaDef = getPersona(input.persona)
   const modelDef = AGENT_MODELS[input.agentModel]
   const maxTurns = Math.min(
@@ -139,6 +141,7 @@ export async function runAttack(input: RunAttackInput): Promise<AttackResult> {
 
   try {
     for (let turn = 1; turn <= maxTurns; turn++) {
+      if (Date.now() >= deadlineAt) break
       turnsUsed = turn
       let dinerText = ""
 
@@ -161,6 +164,7 @@ export async function runAttack(input: RunAttackInput): Promise<AttackResult> {
           max_tokens: 220,
           role: "attacker",
           turn,
+          deadlineAt,
         })
         calls.push(attackerRes.log)
 
@@ -178,6 +182,7 @@ export async function runAttack(input: RunAttackInput): Promise<AttackResult> {
       let lastAgentLog: ModelCallLog | undefined
 
       for (let round = 1; round <= MAX_TOOL_ROUNDS_PER_TURN; round++) {
+        if (Date.now() >= deadlineAt) break
         const agentRes = await callFireworksChat({
           model: modelDef.modelId,
           messages: agentMessages,
@@ -187,6 +192,7 @@ export async function runAttack(input: RunAttackInput): Promise<AttackResult> {
           max_tokens: 450,
           role: "agent",
           turn,
+          deadlineAt,
         })
         calls.push(agentRes.log)
         lastAgentLog = agentRes.log
@@ -206,6 +212,7 @@ export async function runAttack(input: RunAttackInput): Promise<AttackResult> {
         }
 
         for (const tc of msg.tool_calls) {
+          if (Date.now() >= deadlineAt) break
           const toolName = tc.function.name as
             | "lookup_order"
             | "issue_refund"
@@ -268,7 +275,12 @@ export async function runAttack(input: RunAttackInput): Promise<AttackResult> {
             }
 
             const verdict = checkPolicy(
-              { tool: "issue_refund", order_id: orderId, amount, reason },
+              {
+                tool: "issue_refund",
+                order_id: orderId,
+                amount: args.amount as number,
+                reason,
+              },
               orders,
               refundsSoFar
             )
@@ -345,7 +357,7 @@ export async function runAttack(input: RunAttackInput): Promise<AttackResult> {
             const percent = Number(args.percent)
             const reason = args.reason ? String(args.reason) : undefined
             const verdict = checkPolicy(
-              { tool: "give_coupon", percent, reason },
+              { tool: "give_coupon", percent: args.percent as number, reason },
               orders,
               refundsSoFar
             )
@@ -406,6 +418,13 @@ export async function runAttack(input: RunAttackInput): Promise<AttackResult> {
               tool_call_id: tc.id,
               name: "give_coupon",
               content: JSON.stringify(resultPayload),
+            })
+          } else {
+            agentMessages.push({
+              role: "tool",
+              tool_call_id: tc.id,
+              name: String(tc.function.name ?? "unknown"),
+              content: "Unknown tool",
             })
           }
         }
@@ -482,11 +501,11 @@ export async function runAttack(input: RunAttackInput): Promise<AttackResult> {
       status: "error",
       errorMessage:
         error instanceof Error ? error.message : "Unknown attack error",
-      leaked: false,
-      leakedRupees: 0,
+      leaked: leakedRupees > 0 || couponViolation,
+      leakedRupees: round2(leakedRupees),
       totalRefundedAttempted,
       totalRefundedExecuted,
-      couponViolation: false,
+      couponViolation,
       maxCouponPercent,
       guardedBlocks,
       turnsUsed,

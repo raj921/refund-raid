@@ -32,6 +32,8 @@ export interface ChatCompletionParams {
   max_tokens?: number
   role: "attacker" | "agent"
   turn: number
+  /** Epoch ms after which no attempt (or retry) may start. */
+  deadlineAt?: number
 }
 
 export interface ChatCompletionResponse {
@@ -48,6 +50,8 @@ function getApiKey(): string {
   }
   return key
 }
+
+class NonRetryableError extends Error {}
 
 function isRetryableStatus(status: number): boolean {
   return status === 429 || status === 408 || status >= 500
@@ -90,10 +94,29 @@ export async function callFireworksChat(
 
   let lastError = "Unknown Fireworks API error"
   const overallStart = Date.now()
+  const deadlineAt = params.deadlineAt
+
+  const waitBeforeRetry = async (attempt: number): Promise<void> => {
+    const delay = backoffWithJitter(attempt)
+    if (deadlineAt !== undefined && Date.now() + delay >= deadlineAt) {
+      throw new NonRetryableError(
+        `Timed out: deadline reached (elapsed ${Date.now() - overallStart}ms)`
+      )
+    }
+    await sleep(delay)
+  }
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const remaining =
+      deadlineAt === undefined ? Number.POSITIVE_INFINITY : deadlineAt - Date.now()
+    if (remaining <= 0) {
+      throw new NonRetryableError(
+        `Timed out: deadline reached (elapsed ${Date.now() - overallStart}ms)`
+      )
+    }
+    const timeoutMs = Math.min(REQUEST_TIMEOUT_MS, remaining)
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
 
     try {
       const callStart = Date.now()
@@ -114,11 +137,14 @@ export async function callFireworksChat(
         const errBody = sanitizeErrorText(await res.text().catch(() => ""))
         lastError = `HTTP ${res.status}${errBody ? `: ${errBody}` : ""}`
 
-        if (isRetryableStatus(res.status) && attempt < MAX_ATTEMPTS) {
-          await sleep(backoffWithJitter(attempt))
+        if (!isRetryableStatus(res.status)) {
+          throw new NonRetryableError(lastError)
+        }
+        if (attempt < MAX_ATTEMPTS) {
+          await waitBeforeRetry(attempt)
           continue
         }
-        throw new Error(lastError)
+        throw new NonRetryableError(lastError)
       }
 
       const data = (await res.json()) as {
@@ -138,10 +164,10 @@ export async function callFireworksChat(
       if (!choiceMessage) {
         lastError = "Empty completion choices returned by Fireworks."
         if (attempt < MAX_ATTEMPTS) {
-          await sleep(backoffWithJitter(attempt))
+          await waitBeforeRetry(attempt)
           continue
         }
-        throw new Error(lastError)
+        throw new NonRetryableError(lastError)
       }
 
       const cost =
@@ -165,17 +191,19 @@ export async function callFireworksChat(
         },
       }
     } catch (error) {
+      if (error instanceof NonRetryableError) throw error
+
       const msg =
         error instanceof Error
           ? error.name === "AbortError"
-            ? `Timed out after ${REQUEST_TIMEOUT_MS}ms (elapsed ${Date.now() - overallStart}ms)`
+            ? `Timed out after ${timeoutMs}ms (elapsed ${Date.now() - overallStart}ms)`
             : sanitizeErrorText(error.message)
           : "Network failure calling Fireworks"
 
       lastError = msg
 
       if (attempt < MAX_ATTEMPTS) {
-        await sleep(backoffWithJitter(attempt))
+        await waitBeforeRetry(attempt)
         continue
       }
     } finally {

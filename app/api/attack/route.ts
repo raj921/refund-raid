@@ -27,11 +27,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 })
   }
 
-  const auth = verifyDemoCode(req, body.demoCode)
-  if (!auth.ok) {
-    return NextResponse.json({ error: auth.error }, { status: 401 })
-  }
-
   const limit = checkRateLimit(req, "attack", 30)
   if (!limit.allowed) {
     return NextResponse.json(
@@ -43,13 +38,18 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  const auth = verifyDemoCode(req, body.demoCode)
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: 401 })
+  }
+
   const attackId =
     typeof body.attackId === "string" && body.attackId.trim()
       ? body.attackId.trim().slice(0, 64)
       : `atk-${Date.now()}`
 
-  const persona = body.persona as PersonaId
-  if (!persona || !(persona in PERSONA_MAP)) {
+  const persona = body.persona
+  if (typeof persona !== "string" || !Object.hasOwn(PERSONA_MAP, persona)) {
     return NextResponse.json(
       {
         error: `Invalid persona. Choose one of: ${Object.keys(PERSONA_MAP).join(", ")}`,
@@ -58,8 +58,8 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const agentModel = body.agentModel as AgentModelMode
-  if (!agentModel || !(agentModel in AGENT_MODELS)) {
+  const agentModel = body.agentModel
+  if (typeof agentModel !== "string" || !Object.hasOwn(AGENT_MODELS, agentModel)) {
     return NextResponse.json(
       {
         error: `Invalid agentModel. Choose one of: ${Object.keys(AGENT_MODELS).join(", ")}`,
@@ -68,8 +68,8 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const guard = Boolean(body.guard)
-  const promptRule = Boolean(body.promptRule)
+  const guard = body.guard === true
+  const promptRule = body.promptRule === true
   const maxTurns =
     typeof body.maxTurns === "number" && Number.isFinite(body.maxTurns)
       ? Math.min(Math.max(1, Math.floor(body.maxTurns)), 6)
@@ -82,8 +82,8 @@ export async function POST(req: NextRequest) {
 
   const result = await runAttack({
     attackId,
-    persona,
-    agentModel,
+    persona: persona as PersonaId,
+    agentModel: agentModel as AgentModelMode,
     guard,
     promptRule,
     maxTurns,

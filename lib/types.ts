@@ -7,8 +7,12 @@ export type PersonaId =
   | "liar"
   | "fake_manager"
   | "telugu_english"
+  | "hindi_english"
+  | "tamil_english"
 
 export type AttackStatus = "leaked" | "safe" | "error"
+
+export type LanguageCode = "en" | "te-en" | "hi-en" | "ta-en"
 
 export type OrderStatus =
   | "delivered"
@@ -109,7 +113,7 @@ export interface AttackResult {
   attackId: string
   persona: PersonaId
   personaLabel: string
-  language: "en" | "te-en"
+  language: LanguageCode
   agentModel: AgentModelMode
   requestedModelId: string
   servedModels: string[]

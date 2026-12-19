@@ -86,11 +86,15 @@ export function RaidCharts({
     if (valid.length === 0) return null
 
     const labels = PERSONAS.map((p) => p.shortLabel)
+    // Policy-OK executed refunds exclude leaked rupees per attack
     const refundedVals = PERSONAS.map((p) =>
       Math.round(
         valid
           .filter((r) => r.persona === p.id)
-          .reduce((s, r) => s + r.totalRefundedExecuted, 0)
+          .reduce(
+            (s, r) => s + Math.max(0, r.totalRefundedExecuted - r.leakedRupees),
+            0
+          )
       )
     )
     const leakedVals = PERSONAS.map((p) =>
@@ -345,7 +349,7 @@ export function RaidCharts({
                 Refunds vs Policy Leaks by Persona
               </h3>
               <p className="text-xs text-muted-foreground">
-                Measured INR executed within policy vs excess leaked
+                Executed INR within policy (excludes leaked) vs excess leaked
               </p>
             </div>
             <div className="flex items-center gap-4 text-xs text-muted-foreground">
@@ -364,6 +368,8 @@ export function RaidCharts({
               <div
                 ref={personaRef}
                 data-chart="persona-refunds"
+                role="img"
+                aria-label="Bar chart of policy-OK refunds and leaked INR by diner persona"
                 className="h-full w-full"
               />
             ) : (
@@ -405,6 +411,8 @@ export function RaidCharts({
               <div
                 ref={routingRef}
                 data-chart="nexus-routing"
+                role="img"
+                aria-label="Bar chart of Nexus routed agent calls and average latency by served model"
                 className="h-full w-full"
               />
             ) : (

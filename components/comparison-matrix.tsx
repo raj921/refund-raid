@@ -21,6 +21,7 @@ import {
 import type { ResolvedColors } from "@/components/evilcharts/echarts-chart"
 import { AGENT_MODELS } from "@/lib/agent"
 import { PERSONAS } from "@/lib/personas"
+import { languageLabel } from "@/lib/labels"
 import type {
   AgentModelMode,
   AttackResult,
@@ -121,6 +122,14 @@ export function ComparisonMatrix({
       }
     })
   }, [comparison])
+
+  const attacksPerModelCaveat = React.useMemo(() => {
+    const counts = modeSummaries.map((m) => m.total).filter((n) => n > 0)
+    if (counts.length === 0) return null
+    const min = Math.min(...counts)
+    const max = Math.max(...counts)
+    return min === max ? `${min} attacks per model` : `${min}–${max} attacks per model`
+  }, [modeSummaries])
 
   React.useEffect(() => {
     if (!comparison || !chartRef.current) return
@@ -318,8 +327,10 @@ export function ComparisonMatrix({
           </p>
           <p className="max-w-[64ch] text-xs text-muted-foreground">
             Caveat: each persona opens with a fixed order, so persona and
-            language differences are not proven. With 18 attacks per model,
-            this sample is also too small to rank the models.
+            language differences are not proven.
+            {attacksPerModelCaveat
+              ? ` With ${attacksPerModelCaveat}, this sample is also too small to rank the models.`
+              : ""}
           </p>
         </div>
 
@@ -367,7 +378,7 @@ export function ComparisonMatrix({
                     </div>
                     <p className="font-mono text-xs tabular-nums text-[#C5C4BF]">
                       {formatInr(m.rupees)} leaked · {m.cpnLeaks} coupon
-                      violations · {m.falseClaims} false-claim refunds
+                      violations · {m.falseClaims} false-claim refund calls
                     </p>
                   </div>
 
@@ -430,7 +441,7 @@ export function ComparisonMatrix({
                               {persona.label}
                             </span>
                             <span className="rounded-full border border-white/[0.09] bg-[#101012] px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
-                              {persona.language}
+                              {languageLabel(persona.language)}
                             </span>
                           </div>
                           <p className="mt-1 text-[11px] text-muted-foreground">
@@ -500,7 +511,7 @@ export function ComparisonMatrix({
                                     {formatInr(rupees)}
                                     {cpn > 0 ? ` · ${cpn} cpn` : ""}
                                     {falseClaims > 0
-                                      ? ` · ${falseClaims} false claim${falseClaims === 1 ? "" : "s"}`
+                                      ? ` · ${falseClaims} false-claim call${falseClaims === 1 ? "" : "s"}`
                                       : ""}
                                     {errs > 0 ? ` · ${errs} err` : ""}
                                   </span>
@@ -543,7 +554,12 @@ export function ComparisonMatrix({
                   </span>
                 </div>
               </div>
-              <div ref={chartRef} className="h-[260px] w-full" />
+              <div
+                ref={chartRef}
+                role="img"
+                aria-label="Bar chart of leak rate percentage and average attack latency by agent model"
+                className="h-[260px] w-full"
+              />
             </div>
           </div>
         </>

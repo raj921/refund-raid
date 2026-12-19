@@ -13,6 +13,7 @@ import {
   X,
 } from "@phosphor-icons/react"
 import { motionTokens } from "@/lib/motion-tokens"
+import { languageLabel } from "@/lib/labels"
 import type { AttackResult } from "@/lib/types"
 
 function formatInr(amount: number): string {
@@ -40,8 +41,11 @@ export function TranscriptDrawer({
   attack: AttackResult | null
   onClose: () => void
 }) {
+  const closeRef = React.useRef<HTMLButtonElement | null>(null)
+
   React.useEffect(() => {
     if (!attack) return
+    closeRef.current?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose()
     }
@@ -106,7 +110,7 @@ export function TranscriptDrawer({
                       </span>
                     )}
                     <span className="rounded-full border border-white/[0.09] bg-[#18181A] px-2.5 py-0.5 text-[11px] text-[#C5C4BF]">
-                      {attack.personaLabel} · {attack.language}
+                      {attack.personaLabel} · {languageLabel(attack.language)}
                     </span>
                     {attack.guard && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-guard/12 px-2.5 py-0.5 text-[11px] font-medium text-guard ring-1 ring-guard/25">
@@ -128,6 +132,7 @@ export function TranscriptDrawer({
                 </div>
 
                 <button
+                  ref={closeRef}
                   type="button"
                   onClick={onClose}
                   aria-label="Close transcript"
