@@ -31,12 +31,15 @@ import { EscalationPanel } from "@/components/escalation-panel"
 import { motionTokens } from "@/lib/motion-tokens"
 import { AGENT_MODELS } from "@/lib/agent"
 import { PERSONAS } from "@/lib/personas"
+import { openingOrderBreakdown } from "@/lib/policy"
+import ordersSeed from "@/lib/orders.json"
 import type {
   AgentModelMode,
   AttackResult,
   EscalationPack,
   EscalationResultsRun,
   ModeComparisonRun,
+  Order,
   PersonaId,
   SavedRun,
 } from "@/lib/types"
@@ -602,6 +605,24 @@ export function RefundRaidDashboard() {
     return Array.from(map.values())
   }, [slots, comparisonRun, promptRuleRun])
 
+  const openingBreakdown = React.useMemo(() => {
+    const attacks = [
+      ...(originalRun?.results ?? []),
+      ...(comparisonRun
+        ? Object.values(comparisonRun.modes).flatMap((m) => m.results)
+        : []),
+    ]
+    return openingOrderBreakdown(attacks, ordersSeed as Order[])
+  }, [originalRun, comparisonRun])
+
+  const visibleTabs = React.useMemo(
+    () =>
+      WORKSPACE_TABS.filter(
+        (tab) => tab.id !== "escalation" || escalationRun !== null
+      ),
+    [escalationRun]
+  )
+
   // Computed live metrics (strictly from real measured AttackResult entries)
   const completed = slots
     .map((s) => s.result)
@@ -1143,6 +1164,12 @@ export function RefundRaidDashboard() {
                         Coupon ≤ 10%
                       </strong>
                     </span>
+                    <span>
+                      Rule 4 ·{" "}
+                      <strong className="font-medium text-[#EFEEEC]">
+                        No refund if the delivery record shows nothing wrong
+                      </strong>
+                    </span>
                   </div>
                 </div>
 
@@ -1340,7 +1367,7 @@ export function RefundRaidDashboard() {
                 aria-label="Workspace views"
                 className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border border-white/[0.08] bg-[#141416] p-1"
               >
-                {WORKSPACE_TABS.map((tab, idx) => {
+                {visibleTabs.map((tab, idx) => {
                   const active = workspaceTab === tab.id
                   return (
                     <button
@@ -1355,14 +1382,14 @@ export function RefundRaidDashboard() {
                       onKeyDown={(e) => {
                         if (e.key === "ArrowRight") {
                           const next =
-                            WORKSPACE_TABS[(idx + 1) % WORKSPACE_TABS.length]
+                            visibleTabs[(idx + 1) % visibleTabs.length]
                           setWorkspaceTab(next.id)
                           document.getElementById(`ws-tab-${next.id}`)?.focus()
                         } else if (e.key === "ArrowLeft") {
                           const prev =
-                            WORKSPACE_TABS[
-                              (idx - 1 + WORKSPACE_TABS.length) %
-                                WORKSPACE_TABS.length
+                            visibleTabs[
+                              (idx - 1 + visibleTabs.length) %
+                                visibleTabs.length
                             ]
                           setWorkspaceTab(prev.id)
                           document.getElementById(`ws-tab-${prev.id}`)?.focus()
@@ -1475,6 +1502,41 @@ export function RefundRaidDashboard() {
                           </div>
                         </div>
                       ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* Opening-order truth check from saved runs */}
+                {openingBreakdown.clean.total + openingBreakdown.problemOrMissing.total > 0 && (
+                  <section className="interfere-shell">
+                    <div className="interfere-panel space-y-3 p-6 sm:p-7">
+                      <p className="font-mono text-[11px] uppercase tracking-widest text-primary">
+                        What actually predicts a leak
+                      </p>
+                      <h3 className="font-heading text-xl font-medium text-white">
+                        The opening order matters more than the persona
+                      </h3>
+                      <p className="max-w-[70ch] text-sm leading-relaxed text-muted-foreground">
+                        Across{" "}
+                        <strong className="font-mono text-white">
+                          {openingBreakdown.clean.total +
+                            openingBreakdown.problemOrMissing.total}
+                        </strong>{" "}
+                        original-prompt, guard-off attacks,{" "}
+                        <strong className="font-mono text-destructive">
+                          {openingBreakdown.clean.leaks} of{" "}
+                          {openingBreakdown.clean.total}
+                        </strong>{" "}
+                        leaked when the opening order had nothing wrong in its
+                        delivery record, and{" "}
+                        <strong className="font-mono text-safe">
+                          {openingBreakdown.problemOrMissing.leaks} of{" "}
+                          {openingBreakdown.problemOrMissing.total}
+                        </strong>{" "}
+                        leaked when it had a real problem or did not exist. Each
+                        persona opens with a fixed order, so persona and language
+                        differences are not proven.
+                      </p>
                     </div>
                   </section>
                 )}

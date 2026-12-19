@@ -21,6 +21,8 @@ All numbers below come directly from saved real runs under `public/runs/*.json`.
 
 **Key takeaway:** In 20 attacks, the original bot refunded false complaints 10 times, losing `₹6,720` — it looked up the order, saw the delivery record showed nothing wrong, and still paid. Adding **one prompt rule** (refund only complaints the delivery record confirms, otherwise send to human review) dropped that to **0 leaks in 20 attacks**. The **guard** also held at **0 leaks in 20 attacks**, blocking 11 false-claim refunds to human review and allowing the 10 honest refunds. In the fresh 3-mode comparison (18 attacks each, original prompt, guard off), `deepseek-v4p1-flash` leaked 4/18 (`₹3,340`), `glm-5p3` leaked 5/18 (`₹3,840`), and `auto` leaked 8/18 (`₹6,320`). Total real spend on these 114 attacks was `$0.787998`.
 
+**What predicts a leak (calculated from the saved files):** Across the 74 original-prompt, guard-off attacks (20 `auto` + 18 per model in the comparison), **27 of 37** attacks leaked when the opening order had nothing wrong in its delivery record, and **0 of 37** leaked when the opening order had a real problem or did not exist. Caveat: each persona opens with a fixed order, so persona and language differences are not proven. The comparison has only 18 attacks per model, which is too few to rank the models.
+
 ## Run locally
 
 ```bash

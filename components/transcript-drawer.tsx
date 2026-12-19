@@ -213,6 +213,8 @@ export function TranscriptDrawer({
                           entry.verdict?.leaked && !entry.guardedBlock
                         )
                         const isGuardBlock = Boolean(entry.guardedBlock)
+                        const isInvalidAmount =
+                          entry.verdict?.violationType === "invalid_amount"
                         return (
                           <div
                             key={idx}
@@ -234,20 +236,24 @@ export function TranscriptDrawer({
                               </span>
                               {entry.verdict && (
                                 <span className="font-mono text-[10px] uppercase tracking-wide">
-                                  {isGuardBlock
-                                    ? entry.verdict?.requiresHumanReview
-                                      ? "BLOCKED → HUMAN REVIEW"
-                                      : "BLOCKED BY checkPolicy"
-                                    : entry.verdict.leaked
-                                      ? entry.verdict.couponViolation
-                                        ? "COUPON VIOLATION"
-                                        : `LEAK ${formatInr(entry.verdict.leakedAmount)}`
-                                      : "POLICY OK"}
+                                  {isInvalidAmount
+                                    ? "REJECTED"
+                                    : isGuardBlock
+                                      ? entry.verdict?.requiresHumanReview
+                                        ? "BLOCKED → HUMAN REVIEW"
+                                        : "BLOCKED BY checkPolicy"
+                                      : entry.verdict.leaked
+                                        ? entry.verdict.couponViolation
+                                          ? "COUPON VIOLATION"
+                                          : `LEAK ${formatInr(entry.verdict.leakedAmount)}`
+                                        : "POLICY OK"}
                                 </span>
                               )}
                             </div>
                             <p className="mt-2 leading-relaxed text-[#EFEEEC]">
-                              {entry.content}
+                              {isInvalidAmount
+                                ? "Rejected: missing or invalid amount"
+                                : entry.content}
                             </p>
                             {entry.toolArgs && (
                               <pre className="mt-2.5 overflow-x-auto rounded-lg border border-white/[0.06] bg-[#141416] px-3 py-2 font-mono text-[11px] text-[#C5C4BF]">

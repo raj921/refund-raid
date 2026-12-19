@@ -130,7 +130,7 @@ export function GuardProofPanel({
             Step 6 · Shared checkPolicy Proof
           </p>
           <h3 className="font-heading text-2xl font-medium tracking-tight text-white">
-            Two Ways to Prove the Guard Drops Leaks to Zero
+            Same attacks, three setups
           </h3>
           <p className="max-w-[65ch] text-sm text-muted-foreground">
             The exact same pure{" "}
