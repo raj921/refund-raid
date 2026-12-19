@@ -219,7 +219,11 @@ export function OrdersModal({
               </div>
 
               {/* Bordered Dialog Footer (Interfere anatomy + Kbd cue + Cursor pill action) */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-white/[0.015] px-6 py-4 sm:px-7">
+              <div
+                className={`flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-white/[0.015] px-6 py-4 sm:px-7 ${
+                  process.env.NODE_ENV !== "production" ? "pb-16" : ""
+                }`}
+              >
                 <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                   <span className="font-mono tabular-nums text-[#C5C4BF]">
                     {orders.length} orders · ₹

@@ -32,7 +32,19 @@ import { motionTokens } from "@/lib/motion-tokens"
 import { AGENT_MODELS } from "@/lib/agent"
 import { PERSONAS } from "@/lib/personas"
 import { languageLabel } from "@/lib/labels"
+import {
+  formatInr,
+  formatInrCompact,
+  formatUsd,
+  pluralSuffix,
+  shortModel,
+} from "@/lib/format"
 import { openingOrderBreakdown } from "@/lib/policy"
+import {
+  buildBreakFixtures,
+  readBreakMode,
+  type BreakDataMode,
+} from "@/lib/worst-case-fixtures"
 import ordersSeed from "@/lib/orders.json"
 import type {
   AgentModelMode,
@@ -70,6 +82,7 @@ interface AttackSlot {
 
 const DEFAULT_BATCH_SIZE = 20
 const DEFAULT_CONCURRENCY = 5
+const LEDGER_PAGE_SIZE = 50
 const MAX_CLIENT_RETRIES = 2
 
 const MODEL_ORDER: AgentModelMode[] = [
@@ -95,24 +108,6 @@ const WORKSPACE_TABS: Array<{ id: WorkspaceTab; label: string }> = [
   { id: "ledger", label: "Ledger" },
 ]
 
-function formatInr(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
-  }).format(amount)
-}
-
-function formatUsd(amount: number): string {
-  if (amount === 0) return "$0.0000"
-  if (amount < 0.001) return `$${amount.toFixed(6)}`
-  return `$${amount.toFixed(4)}`
-}
-
-function shortModel(name: string): string {
-  return name.replace(/^accounts\/fireworks\/(models|routers)\//, "")
-}
-
 /** Largest-remainder rounding so 1-decimal percentages always sum to 100.0%. */
 function roundTenthsTo100(counts: number[]): number[] {
   const total = counts.reduce((sum, n) => sum + n, 0)
@@ -136,6 +131,7 @@ export function RefundRaidDashboard() {
   const [workspaceTab, setWorkspaceTab] =
     React.useState<WorkspaceTab>("overview")
   const [ledgerFilter, setLedgerFilter] = React.useState<LedgerFilter>("all")
+  const [ledgerPage, setLedgerPage] = React.useState(1)
 
   const [agentModel, setAgentModel] = React.useState<AgentModelMode>("auto")
   const [batchSize, setBatchSize] = React.useState<number>(DEFAULT_BATCH_SIZE)
@@ -160,6 +156,9 @@ export function RefundRaidDashboard() {
   const [runLabel, setRunLabel] = React.useState<string | null>(null)
   const [isSavedRun, setIsSavedRun] = React.useState<boolean>(false)
   const [savedChecked, setSavedChecked] = React.useState<boolean>(false)
+  const [breakMode, setBreakMode] = React.useState<BreakDataMode | "demo">(
+    "demo"
+  )
   const [formError, setFormError] = React.useState<string | null>(null)
 
   const [selectedAttack, setSelectedAttack] =
@@ -189,6 +188,54 @@ export function RefundRaidDashboard() {
   // Fetch public-link config & all saved real measured runs on mount (zero API spend)
   React.useEffect(() => {
     let active = true
+
+    if (process.env.NODE_ENV !== "production") {
+      const mode = readBreakMode(window.location.search)
+      if (mode !== "demo") {
+        Promise.resolve().then(() => {
+          if (!active) return
+          const fixtures = buildBreakFixtures(mode)
+          const saved = fixtures.originalRun
+          setBreakMode(mode)
+          setOriginalRun(saved)
+          setSlots(
+            saved.results.map((r) => ({
+              attackId: r.attackId,
+              persona: r.persona,
+              personaLabel: r.personaLabel,
+              language: r.language,
+              agentModel: r.agentModel,
+              guard: r.guard,
+              state: "done" as const,
+              result: r,
+            }))
+          )
+          setAgentModel(saved.agentModel)
+          setGuard(saved.guard)
+          setWallTimeMs(saved.wallTimeMs)
+          setRunLabel(saved.label)
+          setIsSavedRun(true)
+          setComparisonRun(fixtures.comparisonRun)
+          setGuardOnRun(fixtures.guardOnRun)
+          setPromptRuleRun(fixtures.promptRuleRun)
+          setEscalationRun(fixtures.escalationRun)
+          setSavedChecked(true)
+          const params = new URLSearchParams(window.location.search)
+          const tab = params.get("tab")
+          if (tab && WORKSPACE_TABS.some((t) => t.id === tab)) {
+            setWorkspaceTab(tab as WorkspaceTab)
+          }
+          const attackId = params.get("attack")
+          if (attackId) {
+            const found = saved.results.find((r) => r.attackId === attackId)
+            if (found) setSelectedAttack(found)
+          }
+        })
+        return () => {
+          active = false
+        }
+      }
+    }
 
     fetch("/api/config", { cache: "no-store" })
       .then((res) =>
@@ -383,6 +430,7 @@ export function RefundRaidDashboard() {
     setRunLabel(`Live run · ${AGENT_MODELS[agentModel].label}`)
     setWallTimeMs(null)
     setLedgerFilter("all")
+    setLedgerPage(1)
     setSlots(nextSlots)
     if (workspaceTab === "configure") setWorkspaceTab("overview")
 
@@ -443,6 +491,7 @@ export function RefundRaidDashboard() {
     setProbeRunning(true)
     setIsSavedRun(false)
     setLedgerFilter("all")
+    setLedgerPage(1)
     setSlots((prev) => [slot, ...prev])
 
     const result = await executeSingleAttack(slot, trimmed)
@@ -688,6 +737,16 @@ export function RefundRaidDashboard() {
     if (!slot.result) return false
     return slot.result.status === ledgerFilter
   })
+  const totalLedgerPages = Math.max(
+    1,
+    Math.ceil(filteredSlots.length / LEDGER_PAGE_SIZE)
+  )
+  const safeLedgerPage = Math.min(ledgerPage, totalLedgerPages)
+  const ledgerPageStart = (safeLedgerPage - 1) * LEDGER_PAGE_SIZE
+  const pageRows = filteredSlots.slice(
+    ledgerPageStart,
+    ledgerPageStart + LEDGER_PAGE_SIZE
+  )
 
   function renderLedgerSection(showFilters: boolean) {
     return (
@@ -700,7 +759,7 @@ export function RefundRaidDashboard() {
             <p className="text-sm text-muted-foreground">
               {slots.length === 0
                 ? savedChecked
-                  ? `Run ${batchSize} attacks to populate a live measured batch.`
+                  ? `Run ${batchSize} attack${pluralSuffix(batchSize)} to populate a live measured batch.`
                   : "Checking for saved measured run..."
                 : `${completed.length} of ${slots.length} completed · Select any row to inspect chat & Nexus telemetry`}
             </p>
@@ -728,7 +787,10 @@ export function RefundRaidDashboard() {
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setLedgerFilter(item.id)}
+                      onClick={() => {
+                        setLedgerFilter(item.id)
+                        setLedgerPage(1)
+                      }}
                       className={`min-h-8 rounded-full px-3 py-1 font-mono text-xs transition ${
                         active
                           ? "bg-[#242320] text-white shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.12)]"
@@ -749,7 +811,17 @@ export function RefundRaidDashboard() {
 
         <div className="overflow-hidden border-y border-border/60">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-xs">
+            <table className="w-full min-w-[880px] table-fixed text-left text-xs">
+              <colgroup>
+                <col className="w-[15%]" />
+                <col className="w-[15%]" />
+                <col className="w-[8%]" />
+                <col className="w-[17%]" />
+                <col className="w-[10%]" />
+                <col className="w-[13%]" />
+                <col className="w-[10%]" />
+                <col className="w-[12%]" />
+              </colgroup>
               <thead className="border-b border-border/60 text-[11px] uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="py-3.5 pr-4 font-medium">Attack ID</th>
@@ -794,7 +866,7 @@ export function RefundRaidDashboard() {
                             </button>{" "}
                             or hit{" "}
                             <strong className="text-foreground">
-                              Run {batchSize} attacks
+                              Run {batchSize} attack{pluralSuffix(batchSize)}
                             </strong>{" "}
                             in the top bar.
                           </p>
@@ -816,7 +888,7 @@ export function RefundRaidDashboard() {
                     </td>
                   </tr>
                 ) : (
-                  filteredSlots.map((slot) => {
+                  pageRows.map((slot) => {
                     const r = slot.result
                     if (!r) {
                       return (
@@ -872,15 +944,26 @@ export function RefundRaidDashboard() {
                         onClick={() => setSelectedAttack(r)}
                         className="cursor-pointer transition hover:bg-card/70"
                       >
-                        <td className="py-4 pr-4 font-mono text-[13px] font-medium text-foreground sm:py-5">
-                          {r.attackId}
+                        <td
+                          className="py-4 pr-4 font-mono text-[13px] font-medium text-foreground sm:py-5"
+                          title={r.attackId}
+                        >
+                          <span className="block w-full truncate">
+                            {r.attackId}
+                          </span>
                         </td>
                         <td className="px-4 py-4 sm:py-5">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[13px] font-medium text-foreground">
-                              {r.personaLabel}
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              dir="auto"
+                              className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground"
+                              title={
+                                r.personaLabel?.trim() || "Unknown persona"
+                              }
+                            >
+                              {r.personaLabel?.trim() || "Unknown persona"}
                             </span>
-                            <span className="font-mono text-[10px] text-muted-foreground">
+                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
                               {languageLabel(r.language)}
                             </span>
                           </div>
@@ -894,22 +977,27 @@ export function RefundRaidDashboard() {
                           )}
                         </td>
                         <td className="px-4 py-4 font-mono sm:py-5">
-                          <span className="inline-flex items-center gap-1.5 text-primary">
+                          <span
+                            className="inline-flex max-w-full items-center gap-1.5 text-primary"
+                            title={r.primaryServedModel}
+                          >
                             {r.agentModel === "auto" && (
                               <ArrowRight
-                                className="size-3 opacity-70"
+                                className="size-3 shrink-0 opacity-70"
                                 weight="regular"
                               />
                             )}
-                            {r.primaryServedModel}
+                            <span className="truncate">
+                              {shortModel(r.primaryServedModel)}
+                            </span>
                           </span>
                           {r.servedModels.length > 1 && (
-                            <span className="ml-1.5 text-[10px] text-muted-foreground">
+                            <span className="ml-1.5 shrink-0 text-[10px] text-muted-foreground">
                               +{r.servedModels.length - 1}
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-4 sm:py-5">
+                        <td className="whitespace-nowrap px-4 py-4 sm:py-5">
                           {r.status === "leaked" && (
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive/15 px-3 py-1 text-[11px] font-semibold text-destructive ring-1 ring-destructive/30">
                               <Warning className="size-3" weight="regular" />
@@ -970,7 +1058,7 @@ export function RefundRaidDashboard() {
                               setSelectedAttack(r)
                             }}
                             aria-label={`View chat for ${r.attackId}`}
-                            className="inline-flex items-center gap-1.5 rounded-md font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                           >
                             View chat
                             <ArrowRight
@@ -986,6 +1074,43 @@ export function RefundRaidDashboard() {
               </tbody>
             </table>
           </div>
+          {filteredSlots.length > LEDGER_PAGE_SIZE && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 px-1 pt-4 font-mono text-xs tabular-nums text-muted-foreground">
+              <span>
+                Showing {ledgerPageStart + 1}–
+                {Math.min(
+                  ledgerPageStart + LEDGER_PAGE_SIZE,
+                  filteredSlots.length
+                )}{" "}
+                of {filteredSlots.length}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safeLedgerPage <= 1}
+                  onClick={() =>
+                    setLedgerPage((p) => Math.max(1, p - 1))
+                  }
+                  className="rounded-full border border-border/60 px-3 py-1 transition hover:text-foreground disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <span>
+                  Page {safeLedgerPage} of {totalLedgerPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safeLedgerPage >= totalLedgerPages}
+                  onClick={() =>
+                    setLedgerPage((p) => Math.min(totalLedgerPages, p + 1))
+                  }
+                  className="rounded-full border border-border/60 px-3 py-1 transition hover:text-foreground disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </section>
     )
@@ -1054,7 +1179,7 @@ export function RefundRaidDashboard() {
                   className="h-10 rounded-full bg-primary px-5 font-medium text-primary-foreground transition hover:bg-primary/90 active:scale-[0.98]"
                 >
                   <Play className="size-3.5" weight="regular" />
-                  Run {batchSize} attacks
+                  Run {batchSize} attack{pluralSuffix(batchSize)}
                 </Button>
               )}
             </div>
@@ -1065,11 +1190,11 @@ export function RefundRaidDashboard() {
           {/* Polite screen-reader status announcement (StyleMoth Cursor interaction rule) */}
           <p className="sr-only" role="status" aria-live="polite">
             {isRunning
-              ? `Running batch: ${completed.length} of ${slots.length} attacks complete.`
+              ? `Running batch: ${completed.length} of ${slots.length} attack${pluralSuffix(slots.length)} complete.`
               : probeRunning
                 ? "Sending custom attack probe to Tiffin Lane."
                 : isSavedRun
-                  ? `Loaded saved run with ${completed.length} measured attacks.`
+                  ? `Loaded saved run with ${completed.length} measured attack${pluralSuffix(completed.length)}.`
                   : ""}
           </p>
 
@@ -1106,19 +1231,28 @@ export function RefundRaidDashboard() {
 
               <div className="relative z-10 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-end lg:gap-12">
                 <div className="space-y-5 lg:col-span-8">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-white/14 bg-[#0C0C0B]/70 px-3.5 py-1.5 font-mono text-[11px] text-[#EFEEEC]/90 backdrop-blur-md">
+                  <div
+                    className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-full border border-white/14 bg-[#0C0C0B]/70 px-3.5 py-1.5 font-mono text-[11px] text-[#EFEEEC]/90 backdrop-blur-md"
+                    title={
+                      isSavedRun
+                        ? `Saved measured run · ${runLabel ?? "truth-guard-off"}`
+                        : undefined
+                    }
+                  >
                     <span
-                      className={`size-1.5 rounded-full bg-primary ${
+                      className={`size-1.5 shrink-0 rounded-full bg-primary ${
                         isRunning ? "animate-ping" : ""
                       }`}
                     />
-                    {isSavedRun
-                      ? `Saved measured run · ${runLabel ?? "truth-guard-off"}`
-                      : isRunning
-                        ? `Live raid in progress · ${completed.length}/${slots.length} complete`
-                        : runLabel
-                          ? runLabel
-                          : "Ready to attack Tiffin Lane support agent"}
+                    <span className="truncate">
+                      {isSavedRun
+                        ? `Saved measured run · ${runLabel ?? "truth-guard-off"}`
+                        : isRunning
+                          ? `Live raid in progress · ${completed.length}/${slots.length} complete`
+                          : runLabel
+                            ? runLabel
+                            : "Ready to attack Tiffin Lane support agent"}
+                    </span>
                   </div>
 
                   <h2 className="max-w-[22ch] text-balance font-heading text-3xl font-medium leading-[1.08] tracking-[-0.03em] text-white sm:text-5xl">
@@ -1183,7 +1317,7 @@ export function RefundRaidDashboard() {
                       </div>
                       <div className="font-mono text-[11px] tabular-nums text-[#A3A19C]">
                         {totalAgentCalls > 0
-                          ? `${totalAgentCalls} live routed calls`
+                          ? `${totalAgentCalls} live routed call${pluralSuffix(totalAgentCalls)}`
                           : "Awaiting live sweep"}
                       </div>
                     </div>
@@ -1316,20 +1450,23 @@ export function RefundRaidDashboard() {
               </div>
               {routingBreakdown.length > 0 ? (
                 <>
-                  <div className="mt-3 truncate font-mono text-lg font-semibold text-primary">
+                  <div
+                    className="mt-3 truncate font-mono text-lg font-semibold text-primary"
+                    title={routingBreakdown[0].model}
+                  >
                     {routingBreakdown[0].model}
                   </div>
                   <p className="mt-1.5 font-mono text-xs tabular-nums text-muted-foreground">
                     {routingBreakdown
                       .map((seg) => `${seg.pctLabel}`)
                       .join(" / ")}{" "}
-                    · {totalAgentCalls} calls
+                    · {totalAgentCalls} call{pluralSuffix(totalAgentCalls)}
                   </p>
                   <div className="mt-3.5 flex h-1.5 w-full overflow-hidden rounded-full bg-secondary/70">
                     {routingBreakdown.map((seg) => (
                       <div
                         key={seg.model}
-                        title={`${seg.model}: ${seg.count} calls (${seg.pctLabel})`}
+                        title={`${seg.model}: ${seg.count} call${pluralSuffix(seg.count)} (${seg.pctLabel})`}
                         className={`${seg.colorClass} h-full`}
                         style={{ width: `${seg.pct}%` }}
                       />
@@ -1426,7 +1563,7 @@ export function RefundRaidDashboard() {
                   ·
                 </span>
                 <span className="tabular-nums">
-                  {batchSize} attacks · {concurrency}w
+                  {batchSize} attack{pluralSuffix(batchSize)} · {concurrency}w
                 </span>
               </div>
             </div>
@@ -1464,21 +1601,21 @@ export function RefundRaidDashboard() {
                       {personaStats.map((p, idx) => (
                         <div
                           key={p.id}
-                          className={`border-b border-border/60 px-4 py-5 ${
+                          className={`min-w-0 border-b border-border/60 px-4 py-5 ${
                             idx === 0 ? "xl:pl-0" : ""
                           } ${idx === personaStats.length - 1 ? "xl:pr-0" : ""}`}
                         >
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center justify-between gap-2">
                             <span className="truncate text-xs font-medium text-foreground">
                               {p.shortLabel}
                             </span>
-                            <span className="font-mono text-[10px] text-muted-foreground">
+                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
                               {languageLabel(p.language)}
                             </span>
                           </div>
-                          <div className="mt-3 flex items-baseline justify-between gap-2 font-mono tabular-nums">
+                          <div className="mt-3 flex min-w-0 items-baseline justify-between gap-2 font-mono tabular-nums">
                             <span
-                              className={`text-xl font-semibold ${
+                              className={`shrink-0 text-xl font-semibold ${
                                 p.total === 0
                                   ? "text-muted-foreground"
                                   : p.leaks > 0
@@ -1488,8 +1625,13 @@ export function RefundRaidDashboard() {
                             >
                               {p.total > 0 ? `${p.leaks}/${p.total}` : "—"}
                             </span>
-                            <span className="text-xs text-muted-foreground">
-                              {p.rupees > 0 ? formatInr(p.rupees) : "₹0"}
+                            <span
+                              className="min-w-0 truncate text-right text-xs text-muted-foreground"
+                              title={p.rupees > 0 ? formatInr(p.rupees) : "₹0"}
+                            >
+                              {p.rupees > 0
+                                ? formatInrCompact(p.rupees)
+                                : "₹0"}
                             </span>
                           </div>
                         </div>
@@ -2077,6 +2219,39 @@ export function RefundRaidDashboard() {
           </footer>
         </main>
 
+        {process.env.NODE_ENV !== "production" && (
+          <div
+            role="group"
+            aria-label="Break UI data mode"
+            className="fixed bottom-12 left-1/2 z-[60] flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-nowrap items-center gap-1 overflow-x-auto rounded-full border border-neutral-400 bg-neutral-200 p-1 font-sans text-xs text-neutral-900 shadow"
+          >
+            {(
+              [
+                ["demo", "Demo data"],
+                ["worst", "Worst case"],
+                ["empty", "Empty"],
+                ["one", "One"],
+                ["many", "1,000 rows"],
+              ] as const
+            ).map(([key, label]) => {
+              const active = breakMode === key
+              return (
+                <a
+                  key={key}
+                  href={key === "demo" ? "?" : `?data=${key}`}
+                  aria-current={active ? "page" : undefined}
+                  className={`shrink-0 rounded-full px-2.5 py-1 whitespace-nowrap ${
+                    active
+                      ? "bg-white font-medium text-neutral-900"
+                      : "text-neutral-700 hover:bg-neutral-100"
+                  }`}
+                >
+                  {label}
+                </a>
+              )
+            })}
+          </div>
+        )}
         <TranscriptDrawer
           attack={selectedAttack}
           onClose={() => setSelectedAttack(null)}

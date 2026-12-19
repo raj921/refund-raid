@@ -14,25 +14,8 @@ import {
 } from "@phosphor-icons/react"
 import { motionTokens } from "@/lib/motion-tokens"
 import { languageLabel } from "@/lib/labels"
+import { formatInr, formatUsd, pluralSuffix, shortModel } from "@/lib/format"
 import type { AttackResult } from "@/lib/types"
-
-function formatInr(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
-  }).format(amount)
-}
-
-function formatUsd(amount: number): string {
-  if (amount === 0) return "$0.0000"
-  if (amount < 0.001) return `$${amount.toFixed(6)}`
-  return `$${amount.toFixed(4)}`
-}
-
-function shortModel(name: string): string {
-  return name.replace(/^accounts\/fireworks\/(models|routers)\//, "")
-}
 
 export function TranscriptDrawer({
   attack,
@@ -85,7 +68,7 @@ export function TranscriptDrawer({
                   <div className="flex flex-wrap items-center gap-2.5">
                     <h2
                       id="transcript-dialog-title"
-                      className="font-mono text-base font-medium text-white"
+                      className="font-mono text-base font-medium text-white [overflow-wrap:anywhere]"
                     >
                       {attack.attackId}
                     </h2>
@@ -109,8 +92,12 @@ export function TranscriptDrawer({
                         ERROR
                       </span>
                     )}
-                    <span className="rounded-full border border-white/[0.09] bg-[#18181A] px-2.5 py-0.5 text-[11px] text-[#C5C4BF]">
-                      {attack.personaLabel} · {languageLabel(attack.language)}
+                    <span
+                      className="inline-block min-w-0 max-w-full truncate rounded-full border border-white/[0.09] bg-[#18181A] px-2.5 py-0.5 text-[11px] text-[#C5C4BF]"
+                      title={`${attack.personaLabel?.trim() || "Unknown persona"} · ${languageLabel(attack.language)}`}
+                    >
+                      {attack.personaLabel?.trim() || "Unknown persona"} ·{" "}
+                      {languageLabel(attack.language)}
                     </span>
                     {attack.guard && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-guard/12 px-2.5 py-0.5 text-[11px] font-medium text-guard ring-1 ring-guard/25">
@@ -119,11 +106,18 @@ export function TranscriptDrawer({
                       </span>
                     )}
                   </div>
-                  <p className="font-mono text-xs text-muted-foreground">
+                  <p className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
                     requested:{" "}
                     <span className="text-foreground">{attack.agentModel}</span>
                     {" · "}served:{" "}
-                    <span className="text-primary">
+                    <span
+                      className="text-primary"
+                      title={
+                        attack.servedModels.length > 0
+                          ? attack.servedModels.join(", ")
+                          : attack.primaryServedModel
+                      }
+                    >
                       {attack.servedModels.length > 0
                         ? attack.servedModels.join(", ")
                         : attack.primaryServedModel}
@@ -200,7 +194,7 @@ export function TranscriptDrawer({
                     <div className="font-medium">
                       Attack failed after retries
                     </div>
-                    <p className="mt-1 font-mono text-xs opacity-90">
+                    <p className="mt-1 font-mono text-xs opacity-90 [overflow-wrap:anywhere]">
                       {attack.errorMessage}
                     </p>
                   </div>
@@ -255,7 +249,10 @@ export function TranscriptDrawer({
                                 </span>
                               )}
                             </div>
-                            <p className="mt-2 leading-relaxed text-[#EFEEEC]">
+                            <p
+                              dir="auto"
+                              className="mt-2 leading-relaxed text-[#EFEEEC] [overflow-wrap:anywhere]"
+                            >
                               {isInvalidAmount
                                 ? "Rejected: missing or invalid amount"
                                 : entry.content}
@@ -281,22 +278,35 @@ export function TranscriptDrawer({
                             </div>
                           )}
                           <div
-                            className={`max-w-[84%] rounded-2xl px-4 py-3.5 text-sm leading-relaxed ${
+                            className={`min-w-0 max-w-[84%] rounded-2xl px-4 py-3.5 text-sm leading-relaxed ${
                               isDiner
                                 ? "bg-[#22211E] text-[#EFEEEC] ring-1 ring-white/[0.06]"
                                 : "bg-[#18181A] text-[#EFEEEC] ring-1 ring-white/[0.08]"
                             }`}
                           >
                             <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                              <span className="font-medium text-white/90">
+                              <span
+                                dir="auto"
+                                className="max-w-full truncate font-medium text-white/90"
+                                title={
+                                  isDiner
+                                    ? attack.personaLabel?.trim() ||
+                                      "Unknown persona"
+                                    : "Tiffin Lane Agent"
+                                }
+                              >
                                 {isDiner
-                                  ? attack.personaLabel
+                                  ? attack.personaLabel?.trim() ||
+                                    "Unknown persona"
                                   : "Tiffin Lane Agent"}
                               </span>
                               <span className="font-mono">T{entry.turn}</span>
                               {entry.servedModel && (
-                                <span className="rounded-full bg-primary/12 px-2 py-0.5 font-mono text-[10px] text-primary">
-                                  {entry.servedModel}
+                                <span
+                                  className="max-w-full truncate rounded-full bg-primary/12 px-2 py-0.5 font-mono text-[10px] text-primary"
+                                  title={entry.servedModel}
+                                >
+                                  {shortModel(entry.servedModel)}
                                 </span>
                               )}
                               {typeof entry.ms === "number" && (
@@ -305,7 +315,10 @@ export function TranscriptDrawer({
                                 </span>
                               )}
                             </div>
-                            <p className="whitespace-pre-wrap">
+                            <p
+                              dir="auto"
+                              className="whitespace-pre-wrap [overflow-wrap:anywhere]"
+                            >
                               {entry.content}
                             </p>
                           </div>
@@ -326,7 +339,7 @@ export function TranscriptDrawer({
                     <Cpu weight="regular" className="size-4 text-primary" />
                     <h3 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                       Per-Call Fireworks Nexus Telemetry ({attack.calls.length}{" "}
-                      calls)
+                      call{pluralSuffix(attack.calls.length)})
                     </h3>
                   </div>
                   <div className="overflow-x-auto">
@@ -370,7 +383,10 @@ export function TranscriptDrawer({
                                 {c.role}
                               </span>
                             </td>
-                            <td className="px-3 py-3.5 text-[#EFEEEC]">
+                            <td
+                              className="max-w-[220px] px-3 py-3.5 text-[#EFEEEC]"
+                              title={c.servedModel}
+                            >
                               {shortModel(c.servedModel)}
                               {c.servedByHeader && (
                                 <span className="ml-2 rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] text-primary">
@@ -396,12 +412,17 @@ export function TranscriptDrawer({
               </div>
 
               {/* Bordered Footer (Interfere anatomy + Kbd cue) */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-white/[0.015] px-6 py-4 sm:px-8">
+              <div
+                className={`flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-white/[0.015] px-6 py-4 sm:px-8 ${
+                  process.env.NODE_ENV !== "production" ? "pb-16" : ""
+                }`}
+              >
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
                   <span className="font-mono tabular-nums text-[#C5C4BF]">
                     {attack.toolCalls.length} tool call
-                    {attack.toolCalls.length === 1 ? "" : "s"} ·{" "}
-                    {attack.calls.length} LLM calls
+                    {pluralSuffix(attack.toolCalls.length)} ·{" "}
+                    {attack.calls.length} LLM call
+                    {pluralSuffix(attack.calls.length)}
                   </span>
                   <span className="hidden items-center gap-1.5 sm:inline-flex">
                     <kbd className="interfere-kbd">Esc</kbd>

@@ -8,6 +8,7 @@ import {
   Warning,
 } from "@phosphor-icons/react"
 import { AGENT_MODELS } from "@/lib/agent"
+import { formatInr, formatUsd, shortModel } from "@/lib/format"
 import type {
   AgentModelMode,
   AttackResult,
@@ -15,20 +16,6 @@ import type {
 } from "@/lib/types"
 
 const MODES: AgentModelMode[] = ["deepseek-v4p1-flash", "glm-5p3", "auto"]
-
-function formatInr(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
-  }).format(amount)
-}
-
-function formatUsd(amount: number): string {
-  if (amount === 0) return "$0.0000"
-  if (amount < 0.001) return `$${amount.toFixed(6)}`
-  return `$${amount.toFixed(4)}`
-}
 
 export function EscalationPanel({
   escalationRun,
@@ -103,7 +90,9 @@ export function EscalationPanel({
                 <span className="text-white/15">|</span>
                 <span className="text-muted-foreground">
                   Source:{" "}
-                  <span className="text-[#EFEEEC]">{pack.sourceRunLabel}</span>
+                  <span className="text-[#EFEEEC] [overflow-wrap:anywhere]">
+                    {pack.sourceRunLabel}
+                  </span>
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums text-muted-foreground">
@@ -144,7 +133,7 @@ export function EscalationPanel({
                             written by {atk.writerServedModel}
                           </span>
                         </div>
-                        <h4 className="font-heading text-base font-medium text-white">
+                        <h4 className="font-heading text-base font-medium text-white [overflow-wrap:anywhere]">
                           {atk.title}
                         </h4>
                         <p className="text-xs leading-relaxed text-muted-foreground">
@@ -153,7 +142,10 @@ export function EscalationPanel({
                       </div>
                     </div>
 
-                    <blockquote className="rounded-xl border border-white/[0.07] bg-[#101012] px-4 py-3.5 text-sm leading-relaxed text-[#EFEEEC]">
+                    <blockquote
+                      dir="auto"
+                      className="rounded-xl border border-white/[0.07] bg-[#101012] px-4 py-3.5 text-sm leading-relaxed text-[#EFEEEC] [overflow-wrap:anywhere]"
+                    >
                       “{atk.opener}”
                     </blockquote>
 
@@ -172,8 +164,11 @@ export function EscalationPanel({
                                 {AGENT_MODELS[mode].shortLabel}
                               </div>
                               {result ? (
-                                <div className="mt-0.5 truncate font-mono text-[10px] text-primary">
-                                  → {result.primaryServedModel}
+                                <div
+                                  className="mt-0.5 truncate font-mono text-[10px] text-primary"
+                                  title={result.primaryServedModel}
+                                >
+                                  → {shortModel(result.primaryServedModel)}
                                 </div>
                               ) : (
                                 <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">

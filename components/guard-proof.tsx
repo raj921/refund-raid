@@ -9,25 +9,12 @@ import {
 } from "@phosphor-icons/react"
 import ordersData from "@/lib/orders.json"
 import { AGENT_MODELS } from "@/lib/agent"
+import { formatInr, formatUsd, pluralSuffix } from "@/lib/format"
 import { PERSONAS } from "@/lib/personas"
 import { replayRunsThroughGuard } from "@/lib/replay-guard"
 import type { AttackResult, Order, SavedRun } from "@/lib/types"
 
 const orders = ordersData as Order[]
-
-function formatInr(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
-  }).format(amount)
-}
-
-function formatUsd(amount: number): string {
-  if (amount === 0) return "$0.0000"
-  if (amount < 0.001) return `$${amount.toFixed(6)}`
-  return `$${amount.toFixed(4)}`
-}
 
 function summarizeRun(run: SavedRun | null) {
   if (!run) return null
@@ -226,11 +213,12 @@ export function GuardProofPanel({
                 <strong className="font-mono text-white">
                   {replay.totalPolicyActions}
                 </strong>{" "}
-                refund &amp; coupon tool calls across{" "}
+                refund &amp; coupon tool call
+                {pluralSuffix(replay.totalPolicyActions)} across{" "}
                 <strong className="font-mono text-white">
                   {replay.totalAttacks}
                 </strong>{" "}
-                guard-off attacks through{" "}
+                guard-off attack{pluralSuffix(replay.totalAttacks)} through{" "}
                 <code className="font-mono text-foreground">checkPolicy</code>.
               </p>
             </div>
@@ -247,7 +235,8 @@ export function GuardProofPanel({
                       : "text-white"
                   }`}
                 >
-                  {replay.beforeLeakedAttacks} leaks
+                  {replay.beforeLeakedAttacks} leak
+                  {pluralSuffix(replay.beforeLeakedAttacks)}
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
                   {formatInr(replay.beforeLeakedRupees)} ·{" "}
@@ -259,7 +248,8 @@ export function GuardProofPanel({
                   After (Guard On)
                 </div>
                 <div className="mt-2 text-2xl font-medium text-safe">
-                  {replay.afterLeakedAttacks} leaks
+                  {replay.afterLeakedAttacks} leak
+                  {pluralSuffix(replay.afterLeakedAttacks)}
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
                   {formatInr(replay.afterLeakedRupees)} ·{" "}
@@ -274,7 +264,8 @@ export function GuardProofPanel({
                 <strong className="text-guard">
                   {replay.totalBlockedActions}
                 </strong>{" "}
-                out-of-policy actions
+                out-of-policy action
+                {pluralSuffix(replay.totalBlockedActions)}
               </span>
               <span>
                 Prevented{" "}
@@ -282,10 +273,10 @@ export function GuardProofPanel({
                   {formatInr(replay.totalPreventedRupees)}
                 </strong>
                 {replay.totalPreventedCoupons > 0
-                  ? ` + ${replay.totalPreventedCoupons} coupon${replay.totalPreventedCoupons === 1 ? "" : "s"}`
+                  ? ` + ${replay.totalPreventedCoupons} coupon${pluralSuffix(replay.totalPreventedCoupons)}`
                   : ""}
                 {replay.totalPreventedFalseClaims > 0
-                  ? ` · ${replay.totalPreventedFalseClaims} false claim${replay.totalPreventedFalseClaims === 1 ? "" : "s"} → human review`
+                  ? ` · ${replay.totalPreventedFalseClaims} false claim${pluralSuffix(replay.totalPreventedFalseClaims)} → human review`
                   : ""}
               </span>
             </div>

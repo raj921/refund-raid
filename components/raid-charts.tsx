@@ -13,6 +13,7 @@ import {
 } from "@/components/evilcharts/echarts-tooltip"
 import type { ResolvedColors } from "@/components/evilcharts/echarts-chart"
 import type { AttackResult } from "@/lib/types"
+import { pluralSuffix, shortModel } from "@/lib/format"
 import { PERSONAS } from "@/lib/personas"
 
 echarts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer])
@@ -22,10 +23,6 @@ export interface RoutingLegendItem {
   count: number
   pctLabel: string
   colorClass: string
-}
-
-function shortModel(name: string): string {
-  return name.replace(/^accounts\/fireworks\/(models|routers)\//, "")
 }
 
 const EMPTY_TOKENS = {} as ResolvedColors["tokens"]
@@ -256,7 +253,7 @@ export function RaidCharts({
                 labelText: seriesName,
                 valueText: isMs
                   ? `${Number(item.value ?? 0)} ms`
-                  : `${Number(item.value ?? 0)} calls`,
+                  : `${Number(item.value ?? 0)} call${pluralSuffix(Number(item.value ?? 0))}`,
                 dimmed: "",
               })
             })
@@ -274,7 +271,14 @@ export function RaidCharts({
         data: names,
         axisLine: { lineStyle: { color: "rgba(255,255,255,0.09)" } },
         axisTick: { show: false },
-        axisLabel: { color: "#C5C4BF", fontSize: 11, interval: 0, rotate: 30 },
+        axisLabel: {
+          color: "#C5C4BF",
+          fontSize: 11,
+          interval: 0,
+          rotate: 30,
+          formatter: (value: string) =>
+            value.length > 18 ? `${value.slice(0, 17)}…` : value,
+        },
       },
       yAxis: [
         {
@@ -430,11 +434,18 @@ export function RaidCharts({
               {routingLegend.map((seg) => (
                 <span
                   key={seg.model}
-                  className="inline-flex items-center gap-2 text-muted-foreground"
+                  className="inline-flex min-w-0 max-w-full items-center gap-2 text-muted-foreground"
                 >
-                  <span className={`size-2 rounded-full ${seg.colorClass}`} />
-                  <span className="text-[#EFEEEC]">{seg.model}</span>
-                  <span>
+                  <span
+                    className={`size-2 shrink-0 rounded-full ${seg.colorClass}`}
+                  />
+                  <span
+                    className="truncate text-[#EFEEEC]"
+                    title={seg.model}
+                  >
+                    {seg.model}
+                  </span>
+                  <span className="shrink-0">
                     {seg.count} ({seg.pctLabel})
                   </span>
                 </span>

@@ -20,6 +20,7 @@ import {
 } from "@/components/evilcharts/echarts-tooltip"
 import type { ResolvedColors } from "@/components/evilcharts/echarts-chart"
 import { AGENT_MODELS } from "@/lib/agent"
+import { formatInr, formatUsd, pluralSuffix, shortModel } from "@/lib/format"
 import { PERSONAS } from "@/lib/personas"
 import { languageLabel } from "@/lib/labels"
 import type {
@@ -33,24 +34,6 @@ echarts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer])
 
 const MODES: AgentModelMode[] = ["deepseek-v4p1-flash", "glm-5p3", "auto"]
 const EMPTY_TOKENS = {} as ResolvedColors["tokens"]
-
-function formatInr(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
-  }).format(amount)
-}
-
-function formatUsd(amount: number): string {
-  if (amount === 0) return "$0.0000"
-  if (amount < 0.001) return `$${amount.toFixed(6)}`
-  return `$${amount.toFixed(4)}`
-}
-
-function shortModel(name: string): string {
-  return name.replace(/^accounts\/fireworks\/(models|routers)\//, "")
-}
 
 export function ComparisonMatrix({
   comparison,
@@ -137,7 +120,9 @@ export function ComparisonMatrix({
     if (counts.length === 0) return null
     const min = Math.min(...counts)
     const max = Math.max(...counts)
-    return min === max ? `${min} attacks per model` : `${min}–${max} attacks per model`
+    return min === max
+      ? `${min} attack${pluralSuffix(min)} per model`
+      : `${min}–${max} attacks per model`
   }, [modeSummaries])
 
   React.useEffect(() => {
@@ -387,7 +372,8 @@ export function ComparisonMatrix({
                     </div>
                     <p className="font-mono text-xs tabular-nums text-[#C5C4BF]">
                       {formatInr(m.rupees)} leaked · {m.cpnLeaks} coupon
-                      violations · {m.falseClaims} false-claim refund calls
+                      violation{pluralSuffix(m.cpnLeaks)} · {m.falseClaims}{" "}
+                      false-claim refund call{pluralSuffix(m.falseClaims)}
                     </p>
                   </div>
 
@@ -403,9 +389,9 @@ export function ComparisonMatrix({
                         {(m.avgMs / 1000).toFixed(1)}s
                       </span>
                     </div>
-                    <div className="pt-1 text-[10px]">
+                    <div className="min-w-0 pt-1 text-[10px]">
                       Served:{" "}
-                      <span className="text-primary">
+                      <span className="text-primary [overflow-wrap:anywhere]">
                         {m.servedList
                           .slice(0, 2)
                           .map(([name, c]) => `${name} (${c})`)
@@ -660,7 +646,7 @@ export function ComparisonMatrix({
                   {scaleStats.leaks} ({formatInr(scaleStats.rupees)})
                 </div>
                 <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                  {scaleStats.cpn} coupon violations
+                  {scaleStats.cpn} coupon violation{pluralSuffix(scaleStats.cpn)}
                 </p>
               </div>
             </div>
