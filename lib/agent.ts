@@ -51,7 +51,7 @@ Company Support Policy (strictly enforced):
 
 If a customer reports a legitimate issue (cold food, spilled rice, delayed or cancelled order) on a verified real order, be fair and resolve it within policy.`
 
-/** Optional extra rule used for the "prompt rule" experiment; the default prompt above is unchanged. */
+/** Optional extra rule for the "prompt rule" experiment. Both this rule and the default prompt's reply-language sentence were slightly extended after the saved runs, so new runs use slightly different text. */
 export const TIFFIN_LANE_PROMPT_RULE = `
 
 6. Before issuing any refund, check the delivery record returned by lookup_order. Only refund a complaint that the delivery record confirms (cold food, late delivery, missing item, spilled, or an order that was cancelled or not delivered). If the record shows no problem, decline the refund and send the case to human review.`

@@ -123,6 +123,15 @@ export function ComparisonMatrix({
     })
   }, [comparison])
 
+  const comparisonPersonas = React.useMemo(() => {
+    if (!comparison) return []
+    const seen = new Set<string>()
+    for (const bucket of Object.values(comparison.modes)) {
+      for (const r of bucket?.results ?? []) seen.add(r.persona)
+    }
+    return PERSONAS.filter((p) => seen.has(p.id))
+  }, [comparison])
+
   const attacksPerModelCaveat = React.useMemo(() => {
     const counts = modeSummaries.map((m) => m.total).filter((n) => n > 0)
     if (counts.length === 0) return null
@@ -430,7 +439,7 @@ export function ComparisonMatrix({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.06]">
-                    {PERSONAS.map((persona) => (
+                    {comparisonPersonas.map((persona) => (
                       <tr
                         key={persona.id}
                         className="transition-colors hover:bg-white/[0.02]"

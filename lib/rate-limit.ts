@@ -5,14 +5,30 @@ const WINDOW_MS = 60 * 60 * 1000 // 1 hour
 
 const buckets = new Map<string, number[]>()
 
-export function isLocalRequest(req: NextRequest): boolean {
-  if (req.headers.get("x-forwarded-for")) return false
-  const host = (req.headers.get("host") ?? "").toLowerCase()
-  return (
-    host.startsWith("127.0.0.1") ||
-    host.startsWith("localhost") ||
-    host.startsWith("[::1]")
-  )
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"])
+const LOOPBACK_ADDRS = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"])
+
+function hostnameOf(host: string): string {
+  const h = host.trim().toLowerCase()
+  if (h.startsWith("[")) {
+    const end = h.indexOf("]")
+    return end === -1 ? h : h.slice(0, end + 1)
+  }
+  return h.replace(/:\d+$/, "")
+}
+
+export function isLocalRequest(req: {
+  headers: { get(name: string): string | null }
+}): boolean {
+  if (!LOCAL_HOSTS.has(hostnameOf(req.headers.get("host") ?? ""))) return false
+  const fwd = req.headers.get("x-forwarded-for")
+  if (!fwd) return true
+  // `next start` sets x-forwarded-for to the socket address; still local if every hop is loopback.
+  return fwd
+    .split(",")
+    .map((a) => a.trim().toLowerCase())
+    .filter(Boolean)
+    .every((a) => LOOPBACK_ADDRS.has(a))
 }
 
 export function getClientIp(req: NextRequest): string {

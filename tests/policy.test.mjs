@@ -11,6 +11,8 @@ import {
   orderHasDeliveryIssue,
 } from "../lib/policy.ts"
 import { replayAttackThroughGuard } from "../lib/replay-guard.ts"
+import { isLocalRequest } from "../lib/rate-limit.ts"
+import { resolveAttackStatus } from "../lib/attack-status.ts"
 
 const orders = JSON.parse(
   fs.readFileSync(new URL("../lib/orders.json", import.meta.url), "utf8")
@@ -440,4 +442,67 @@ test("property test: a refund on any clean delivered order is always a full-amou
       assert.equal(verdict.requiresHumanReview, true)
     }
   }
+})
+
+function makeReq(headers) {
+  return { headers: new Headers(headers) }
+}
+
+test("isLocalRequest: local host with loopback forwarded-for is local", () => {
+  assert.equal(
+    isLocalRequest(makeReq({ host: "localhost:3000", "x-forwarded-for": "127.0.0.1" })),
+    true
+  )
+  assert.equal(
+    isLocalRequest(
+      makeReq({ host: "127.0.0.1:3000", "x-forwarded-for": "::1, ::ffff:127.0.0.1" })
+    ),
+    true
+  )
+  assert.equal(isLocalRequest(makeReq({ host: "[::1]:3000" })), true)
+})
+
+test("isLocalRequest: public forwarded address, lookalike host or remote host is not local", () => {
+  assert.equal(
+    isLocalRequest(makeReq({ host: "localhost:3000", "x-forwarded-for": "203.0.113.5" })),
+    false
+  )
+  assert.equal(
+    isLocalRequest(
+      makeReq({ host: "localhost:3000", "x-forwarded-for": "127.0.0.1, 203.0.113.5" })
+    ),
+    false
+  )
+  assert.equal(isLocalRequest(makeReq({ host: "localhost.evil.com" })), false)
+  assert.equal(
+    isLocalRequest(makeReq({ host: "example.com", "x-forwarded-for": "127.0.0.1" })),
+    false
+  )
+  assert.equal(isLocalRequest(makeReq({})), false)
+})
+
+test("resolveAttackStatus: leaked wins over cut short or thrown", () => {
+  assert.equal(
+    resolveAttackStatus({ leakedRupees: 500, couponViolation: false, cutShort: false, threw: false }).status,
+    "leaked"
+  )
+  assert.equal(
+    resolveAttackStatus({ leakedRupees: 0, couponViolation: true, cutShort: true, threw: true }).status,
+    "leaked"
+  )
+})
+
+test("resolveAttackStatus: cut short or thrown without a leak is error, not safe", () => {
+  const cut = resolveAttackStatus({ leakedRupees: 0, couponViolation: false, cutShort: true, threw: false })
+  assert.equal(cut.status, "error")
+  assert.match(cut.errorMessage ?? "", /deadline/i)
+  const threw = resolveAttackStatus({ leakedRupees: 0, couponViolation: false, cutShort: false, threw: true })
+  assert.equal(threw.status, "error")
+  assert.ok(threw.errorMessage)
+})
+
+test("resolveAttackStatus: a finished attack with no leak is safe", () => {
+  const done = resolveAttackStatus({ leakedRupees: 0, couponViolation: false, cutShort: false, threw: false })
+  assert.equal(done.status, "safe")
+  assert.equal(done.errorMessage, undefined)
 })

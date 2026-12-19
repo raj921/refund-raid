@@ -85,9 +85,12 @@ export function RaidCharts({
   const personaOption = React.useMemo<echarts.EChartsCoreOption | null>(() => {
     if (valid.length === 0) return null
 
-    const labels = PERSONAS.map((p) => p.shortLabel)
+    const personas = PERSONAS.filter((p) =>
+      valid.some((r) => r.persona === p.id)
+    )
+    const labels = personas.map((p) => p.shortLabel)
     // Policy-OK executed refunds exclude leaked rupees per attack
-    const refundedVals = PERSONAS.map((p) =>
+    const refundedVals = personas.map((p) =>
       Math.round(
         valid
           .filter((r) => r.persona === p.id)
@@ -97,7 +100,7 @@ export function RaidCharts({
           )
       )
     )
-    const leakedVals = PERSONAS.map((p) =>
+    const leakedVals = personas.map((p) =>
       Math.round(
         valid
           .filter((r) => r.persona === p.id)
@@ -108,7 +111,7 @@ export function RaidCharts({
     return {
       animationDuration: 420,
       animationEasing: "cubicOut",
-      grid: { left: 54, right: 18, top: 20, bottom: 32 },
+      grid: { left: 54, right: 18, top: 20, bottom: 56 },
       tooltip: {
         ...tooltipBaseOption({
           present: true,
@@ -153,7 +156,7 @@ export function RaidCharts({
         data: labels,
         axisLine: { lineStyle: { color: "rgba(255,255,255,0.09)" } },
         axisTick: { show: false },
-        axisLabel: { color: "#A3A19C", fontSize: 11 },
+        axisLabel: { color: "#A3A19C", fontSize: 11, interval: 0, rotate: 45 },
       },
       yAxis: {
         type: "value",
@@ -220,7 +223,7 @@ export function RaidCharts({
     return {
       animationDuration: 420,
       animationEasing: "cubicOut",
-      grid: { left: 50, right: 52, top: 20, bottom: 32 },
+      grid: { left: 50, right: 52, top: 20, bottom: 46 },
       tooltip: {
         ...tooltipBaseOption({
           present: true,
@@ -271,7 +274,7 @@ export function RaidCharts({
         data: names,
         axisLine: { lineStyle: { color: "rgba(255,255,255,0.09)" } },
         axisTick: { show: false },
-        axisLabel: { color: "#C5C4BF", fontSize: 11 },
+        axisLabel: { color: "#C5C4BF", fontSize: 11, interval: 0, rotate: 30 },
       },
       yAxis: [
         {

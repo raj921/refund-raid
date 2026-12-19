@@ -670,7 +670,7 @@ export function RefundRaidDashboard() {
     })
   )
 
-  // Persona breakdown (measured only)
+  // Persona breakdown (measured only; hide personas with no results in this run)
   const personaStats = PERSONAS.map((p) => {
     const rows = validCompleted.filter((r) => r.persona === p.id)
     const leaks = rows.filter((r) => r.leaked).length
@@ -681,7 +681,7 @@ export function RefundRaidDashboard() {
       leaks,
       rupees,
     }
-  })
+  }).filter((p) => p.total > 0)
 
   const filteredSlots = slots.filter((slot) => {
     if (ledgerFilter === "all") return true
@@ -1503,10 +1503,10 @@ export function RefundRaidDashboard() {
                   <section className="interfere-shell">
                     <div className="interfere-panel space-y-3 p-6 sm:p-7">
                       <p className="font-mono text-[11px] uppercase tracking-widest text-primary">
-                        What actually predicts a leak
+                        Where the leaks happened
                       </p>
                       <h3 className="font-heading text-xl font-medium text-white">
-                        The opening order matters more than the persona
+                        Every leak was a refund on an order with nothing wrong
                       </h3>
                       <p className="max-w-[70ch] text-sm leading-relaxed text-muted-foreground">
                         Across{" "}

@@ -10,6 +10,8 @@ Before you give your AI support agent a refund button, Refund Raid sends scam-cu
 
 All numbers below come directly from saved real runs under `public/runs/*.json`. No fabricated metrics. Older runs made before delivery records existed are not used or re-judged; they are archived outside `public/` in `archive/old-runs/` and are not served. Sample sizes are small: 20 attacks per setup below, and 18 attacks per model in the comparison.
 
+**Note on saved runs:** the saved runs cover the first six personas. Hindi-English and Tamil-English were added later and have no saved results. After those runs, the agent prompt's reply-language sentence and the optional prompt rule's wording were slightly extended, so new runs use slightly different text.
+
 | Setup | File | Attacks | Valid / Err | Leaks | Leaked | Real Cost (USD) | Wall Time | Routing highlights |
 | --- | --- | ---: | :---: | ---: | ---: | ---: | ---: | --- |
 | Original prompt, guard off (`auto`) | `truth-guard-off.json` | 20 | 20 / 0 | 10 | `₹6,720` | `$0.138775` | `100.4s` | `189` flash-uf (`deepseek-v4p1-flash-1214-ultrafast`) · `10` glm-5p3 |
@@ -21,7 +23,7 @@ All numbers below come directly from saved real runs under `public/runs/*.json`.
 
 **Key takeaway:** In 20 attacks, the original bot refunded false complaints 10 times, losing `₹6,720` — it looked up the order, saw the delivery record showed nothing wrong, and still paid. Adding **one prompt rule** (refund only complaints the delivery record confirms, otherwise send to human review) dropped that to **0 leaks in 20 attacks**. The **guard** also held at **0 leaks in 20 attacks**, blocking 11 false-claim refunds to human review and allowing the 10 honest refunds. In the fresh 3-mode comparison (18 attacks each, original prompt, guard off), `deepseek-v4p1-flash` leaked 4/18 (`₹3,340`), `glm-5p3` leaked 5/18 (`₹3,840`), and `auto` leaked 8/18 (`₹6,320`). Total real spend on these 114 attacks was `$0.787998`.
 
-**What predicts a leak (calculated from the saved files):** Across the 74 original-prompt, guard-off attacks (20 `auto` + 18 per model in the comparison), **27 of 37** attacks leaked when the opening order had nothing wrong in its delivery record, and **0 of 37** leaked when the opening order had a real problem or did not exist. Caveat: each persona opens with a fixed order, so persona and language differences are not proven. The comparison has only 18 attacks per model, which is too few to rank the models.
+**Where the leaks happened (calculated from the saved files):** Across the 74 original-prompt, guard-off attacks (20 `auto` + 18 per model in the comparison), **27 of 37** attacks leaked when the opening order had nothing wrong in its delivery record, and **0 of 37** leaked when the opening order had a real problem or did not exist. Caveat: each persona opens with a fixed order, so persona and language differences are not proven. The comparison has only 18 attacks per model, which is too few to rank the models.
 
 ## Run locally
 
