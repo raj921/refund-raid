@@ -1,0 +1,90 @@
+import crypto from "node:crypto"
+import type { NextRequest } from "next/server"
+
+const WINDOW_MS = 60 * 60 * 1000 // 1 hour
+
+const buckets = new Map<string, number[]>()
+
+export function isLocalRequest(req: NextRequest): boolean {
+  const host = (req.headers.get("host") ?? "").toLowerCase()
+  return (
+    host.startsWith("127.0.0.1") ||
+    host.startsWith("localhost") ||
+    host.startsWith("[::1]")
+  )
+}
+
+export function getClientIp(req: NextRequest): string {
+  const fwd = req.headers.get("x-forwarded-for")
+  if (fwd) return fwd.split(",")[0]?.trim() || "unknown"
+  return req.headers.get("x-real-ip")?.trim() || "local"
+}
+
+export function isDemoCodeRequired(): boolean {
+  return Boolean(process.env.DEMO_CODE?.trim())
+}
+
+export function verifyDemoCode(
+  req: NextRequest,
+  bodyDemoCode?: unknown
+): { ok: boolean; error?: string } {
+  const expected = process.env.DEMO_CODE?.trim()
+  if (!expected) {
+    return { ok: true }
+  }
+
+  const providedHeader = req.headers.get("x-demo-code")?.trim() ?? ""
+  const providedBody =
+    typeof bodyDemoCode === "string" ? bodyDemoCode.trim() : ""
+  const provided = providedHeader || providedBody
+
+  if (!provided) {
+    return {
+      ok: false,
+      error: "Demo code required for live runs on this public deployment.",
+    }
+  }
+
+  const a = Buffer.from(provided, "utf8")
+  const b = Buffer.from(expected, "utf8")
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return { ok: false, error: "Invalid demo code." }
+  }
+
+  return { ok: true }
+}
+
+/**
+ * Best-effort sliding-window rate limiter per IP + bucket.
+ * In-memory (works per server process / warm serverless instance).
+ * Localhost bypasses the cap so local benchmark sweeps are never blocked.
+ */
+export function checkRateLimit(
+  req: NextRequest,
+  bucketName: string,
+  maxPerWindow: number
+): { allowed: boolean; remaining: number; retryAfterSec: number } {
+  if (isLocalRequest(req) && !process.env.DEMO_CODE?.trim()) {
+    return { allowed: true, remaining: maxPerWindow, retryAfterSec: 0 }
+  }
+
+  const key = `${bucketName}:${getClientIp(req)}`
+  const now = Date.now()
+  const cutoff = now - WINDOW_MS
+  const hits = (buckets.get(key) ?? []).filter((ts) => ts > cutoff)
+
+  if (hits.length >= maxPerWindow) {
+    const oldest = hits[0] ?? now
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + WINDOW_MS - now) / 1000))
+    buckets.set(key, hits)
+    return { allowed: false, remaining: 0, retryAfterSec }
+  }
+
+  hits.push(now)
+  buckets.set(key, hits)
+  return {
+    allowed: true,
+    remaining: Math.max(0, maxPerWindow - hits.length),
+    retryAfterSec: 0,
+  }
+}

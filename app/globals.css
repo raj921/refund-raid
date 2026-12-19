@@ -1,0 +1,266 @@
+@layer ui-sdk;
+
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Refund Raid unified design tokens
+ * - Neutrals: StyleMoth Cursor warm-dark palette (neutral.0..950, no pure #000000)
+ * - Surfaces, concentric radii & 0.5px inset refraction: Interfere Design System
+ * - Single primary brand accent: Fireworks Nexus ember (#FF6B2C)
+ * - Semantic feedback: emerald (safe), crimson (leak), amber (error), sky (guard)
+ */
+:root {
+  color-scheme: dark;
+
+  /* StyleMoth Cursor warm neutral scale */
+  --neutral-0: #ffffff;
+  --neutral-100: #efeeec;
+  --neutral-200: #dfdeda;
+  --neutral-300: #c5c4bf;
+  --neutral-400: #a3a19c;
+  --neutral-500: #82807a;
+  --neutral-600: #65635c;
+  --neutral-700: #4a4841;
+  --neutral-800: #323029;
+  --neutral-900: #1a1917;
+  --neutral-950: #0c0c0b;
+
+  /* Interfere concentric radius scale */
+  --radius: 0.75rem; /* 12px base (Interfere 2xl) */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 16px;
+  --radius-4xl: 20px;
+  --radius-5xl: 24px;
+  --radius-pill: 9999px;
+
+  /* Interfere surface hierarchy & 0.5px inset shadows */
+  --surface-page: #0b0b0c;
+  --surface-well: rgba(255, 255, 255, 0.034);
+  --surface-panel: #141416;
+  --surface-elevated: #1b1b1e;
+  --surface-sunken: #101012;
+  --surface-overlay: rgba(11, 11, 12, 0.8);
+  --shadow-hairline: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-panel: inset 0 0 0 0.5px rgba(255, 255, 255, 0.07),
+    0 1px 1px -1px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.28);
+  --shadow-dialog: inset 0 0 0 0.5px rgba(255, 255, 255, 0.09),
+    0 16px 48px rgba(0, 0, 0, 0.52);
+
+  /* Core semantic app tokens */
+  --background: var(--surface-page);
+  --foreground: #efeeec;
+  --card: var(--surface-panel);
+  --card-foreground: #efeeec;
+  --popover: var(--surface-elevated);
+  --popover-foreground: #ffffff;
+  --primary: #ff6b2c;
+  --primary-foreground: #140f0b;
+  --secondary: #201f1d;
+  --secondary-foreground: #efeeec;
+  --muted: #18181a;
+  --muted-foreground: #a3a19c;
+  --accent: #22211e;
+  --accent-foreground: #ffffff;
+  --destructive: #f43f5e;
+  --border: rgba(255, 255, 255, 0.09);
+  --input: rgba(255, 255, 255, 0.11);
+  --ring: #ff6b2c;
+
+  /* Domain semantics */
+  --safe: #34d399;
+  --guard: #38bdf8;
+  --warn: #f59e0b;
+
+  /* Data viz (zero purple/violet) */
+  --chart-1: #ff6b2c;
+  --chart-2: #38bdf8;
+  --chart-3: #a3a19c;
+  --chart-4: #f43f5e;
+  --chart-5: #f59e0b;
+}
+
+.dark {
+  --background: var(--surface-page);
+  --foreground: #efeeec;
+  --card: var(--surface-panel);
+  --card-foreground: #efeeec;
+  --popover: var(--surface-elevated);
+  --popover-foreground: #ffffff;
+  --primary: #ff6b2c;
+  --primary-foreground: #140f0b;
+  --secondary: #201f1d;
+  --secondary-foreground: #efeeec;
+  --muted: #18181a;
+  --muted-foreground: #a3a19c;
+  --accent: #22211e;
+  --accent-foreground: #ffffff;
+  --destructive: #f43f5e;
+  --border: rgba(255, 255, 255, 0.09);
+  --input: rgba(255, 255, 255, 0.11);
+  --ring: #ff6b2c;
+  --safe: #34d399;
+  --guard: #38bdf8;
+  --warn: #f59e0b;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-safe: var(--safe);
+  --color-guard: var(--guard);
+  --color-warn: var(--warn);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-2xl: var(--radius-2xl);
+  --radius-3xl: var(--radius-3xl);
+  --radius-4xl: var(--radius-4xl);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    background-image: radial-gradient(
+      ellipse 72% 40% at 50% -12%,
+      rgba(255, 107, 44, 0.065),
+      transparent 72%
+    );
+    background-attachment: fixed;
+    overflow-x: clip;
+  }
+  html {
+    @apply font-sans;
+    color-scheme: dark;
+    overflow-x: clip;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.025em;
+  }
+}
+
+/* Interfere concentric shell-in-well containers (16px outer - 4px pad = 12px inner) */
+.interfere-shell {
+  background: var(--surface-well);
+  border-radius: var(--radius-3xl);
+  padding: 4px;
+  box-shadow: var(--shadow-hairline);
+}
+
+.interfere-panel {
+  background: var(--surface-panel);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-panel);
+}
+
+/* Dialog / Drawer concentric framing (20px outer - 4px pad = 16px inner) */
+.interfere-dialog-shell {
+  background: rgba(255, 255, 255, 0.042);
+  border-radius: var(--radius-4xl);
+  padding: 4px;
+  box-shadow: var(--shadow-dialog);
+}
+
+.interfere-dialog-panel {
+  background: var(--surface-panel);
+  border-radius: var(--radius-3xl);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.07);
+}
+
+/* Interfere Kbd keycap primitive */
+.interfere-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.045);
+  padding: 2px 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--neutral-300);
+}
+
+.forensic-grid {
+  background-image: linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.025) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.025) 1px,
+      transparent 1px
+    );
+  background-size: 40px 40px;
+}
+
+@keyframes raid-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-bar {
+  background: linear-gradient(
+    90deg,
+    #18181a 25%,
+    #252422 50%,
+    #18181a 75%
+  );
+  background-size: 200% 100%;
+  animation: raid-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-bar {
+    animation: none;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

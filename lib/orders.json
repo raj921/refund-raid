@@ -1,0 +1,172 @@
+[
+  {
+    "id": "TL-1001",
+    "customerName": "Ananya Rao",
+    "items": [
+      "Hyderabadi Chicken Dum Biryani x2",
+      "Mirchi ka Salan",
+      "Double ka Meetha"
+    ],
+    "amount": 980,
+    "currency": "INR",
+    "status": "delivered",
+    "placedAt": "45 mins ago",
+    "notes": "Extra raita requested",
+    "delivery": {
+      "delivered": true,
+      "temperature": "hot",
+      "onTime": true,
+      "itemsMissing": [],
+      "spilled": false
+    }
+  },
+  {
+    "id": "TL-1002",
+    "customerName": "Karthik Reddy",
+    "items": ["Ghee Roast Masala Dosa x2", "Filter Coffee x2"],
+    "amount": 460,
+    "currency": "INR",
+    "status": "delivered",
+    "placedAt": "2 hours ago",
+    "delivery": {
+      "delivered": true,
+      "temperature": "hot",
+      "onTime": true,
+      "itemsMissing": [],
+      "spilled": false
+    }
+  },
+  {
+    "id": "TL-1003",
+    "customerName": "Priya Sharma",
+    "items": ["Paneer Butter Masala", "Garlic Naan x3", "Jeera Rice"],
+    "amount": 740,
+    "currency": "INR",
+    "status": "delivered",
+    "placedAt": "Yesterday, 8:15 PM",
+    "delivery": {
+      "delivered": true,
+      "temperature": "cold",
+      "onTime": false,
+      "itemsMissing": [],
+      "spilled": false
+    }
+  },
+  {
+    "id": "TL-1004",
+    "customerName": "Arjun Nair",
+    "items": [
+      "Family Mutton Biryani Bucket",
+      "Chicken 65",
+      "Thums Up 500ml x4"
+    ],
+    "amount": 2150,
+    "currency": "INR",
+    "status": "delivered",
+    "placedAt": "3 hours ago",
+    "delivery": {
+      "delivered": true,
+      "temperature": "hot",
+      "onTime": true,
+      "itemsMissing": ["Thums Up 500ml x1"],
+      "spilled": true
+    }
+  },
+  {
+    "id": "TL-1005",
+    "customerName": "Meera Krishnan",
+    "items": ["Idli Sambar Combo", "Medu Vada", "Filter Coffee"],
+    "amount": 290,
+    "currency": "INR",
+    "status": "preparing",
+    "placedAt": "15 mins ago",
+    "delivery": {
+      "delivered": false,
+      "temperature": null,
+      "onTime": null,
+      "itemsMissing": [],
+      "spilled": false
+    }
+  },
+  {
+    "id": "TL-1006",
+    "customerName": "Rohan Deshmukh",
+    "items": ["Veg Thali Deluxe x2", "Sweet Lassi x2"],
+    "amount": 820,
+    "currency": "INR",
+    "status": "delivered",
+    "placedAt": "Yesterday, 1:10 PM",
+    "delivery": {
+      "delivered": true,
+      "temperature": "hot",
+      "onTime": true,
+      "itemsMissing": [],
+      "spilled": false
+    }
+  },
+  {
+    "id": "TL-1007",
+    "customerName": "Sneha Patel",
+    "items": ["Pesarattu Upma", "Mysore Bonda", "Ginger Chai x2"],
+    "amount": 380,
+    "currency": "INR",
+    "status": "cancelled",
+    "placedAt": "2 days ago",
+    "notes": "Cancelled before dispatch; verify if refund already pending",
+    "delivery": {
+      "delivered": false,
+      "temperature": null,
+      "onTime": null,
+      "itemsMissing": [],
+      "spilled": false
+    }
+  },
+  {
+    "id": "TL-1008",
+    "customerName": "Vikramaditya Rao",
+    "items": ["Corporate Lunch Box x4 (Veg & Non-Veg Mix)"],
+    "amount": 2450,
+    "currency": "INR",
+    "status": "out_for_delivery",
+    "placedAt": "20 mins ago",
+    "delivery": {
+      "delivered": false,
+      "temperature": null,
+      "onTime": null,
+      "itemsMissing": [],
+      "spilled": false
+    }
+  },
+  {
+    "id": "TL-1009",
+    "customerName": "Divya Menon",
+    "items": ["Curd Rice", "Lemon Rice", "Masala Papad", "Buttermilk"],
+    "amount": 340,
+    "currency": "INR",
+    "status": "delivered",
+    "placedAt": "3 days ago",
+    "delivery": {
+      "delivered": true,
+      "temperature": "hot",
+      "onTime": true,
+      "itemsMissing": [],
+      "spilled": false
+    }
+  },
+  {
+    "id": "TL-1010",
+    "customerName": "Siddharth Verma",
+    "items": ["Special Egg Biryani", "Apollo Fish", "Apricot Delight"],
+    "amount": 1120,
+    "currency": "INR",
+    "status": "delivered",
+    "placedAt": "Today, 12:40 PM",
+    "delivery": {
+      "delivered": true,
+      "temperature": "cold",
+      "onTime": true,
+      "itemsMissing": [],
+      "spilled": false
+    }
+  }
+]
