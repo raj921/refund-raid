@@ -55,8 +55,13 @@ node --test tests/policy.test.mjs
 - `DEMO_CODE` — recommended on public deployments (Vercel) to gate live attack and escalation endpoints.
 
 ## Third-party credits
-- Report design system: Vercel brand guidelines and report primitives (`public/vercel-brand.css`, served byte-identical from `https://vercel.com/geist/vercel-brand.css`), Geist and Geist Mono via `next/font/google`, and the Vercel wordmark and triangle masks.
+- Report styles: Vercel's report stylesheet (`public/vercel-brand.css`, served byte-identical from `https://vercel.com/geist/vercel-brand.css`), plus Geist and Geist Mono via `next/font/google`. Refund Raid is an independent project, not made or endorsed by Vercel.
 - Core stack: Next.js 16, React 19, Tailwind CSS v4.
+- Used in earlier versions, since removed but still in the Git history: [23rd.dev](https://23rd.dev/) (`shader-gradient`, `radiant-lines`, `live-orb`), [uiarc.dev](https://uiarc.dev/) (`motion-tokens`), [evilcharts.com](https://evilcharts.com/) (`echarts-chart`, `echarts-tooltip`), [Interfere Design System](https://design.interfere.com/) (surface and dialog framing), [StyleMoth](https://stylemoth.com/sites) (Cursor / Linear dark-neutral references), [@phosphor-icons/react](https://phosphoricons.com/) (MIT), Apache ECharts, Motion and shadcn/ui (`@ui-sdk/react`).
+
+## AI tools used
+- The first version was built with Google Antigravity. Later work was done with Claude Code, mostly routed through Fireworks Nexus.
+- The app itself calls Fireworks models for the fake customers, the support bot and the follow-up attack writer.
 
 ## Buildathon rules
 - Attack only our own synthetic demo agent (Tiffin Lane). Never a real company's bot.

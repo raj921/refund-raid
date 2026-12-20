@@ -9,4 +9,6 @@ tsconfig.tsbuildinfo
 .gitnexus/
 .claude/
 CLAUDE.md
+AGENTS.md
+BUILD.md
 .vercel

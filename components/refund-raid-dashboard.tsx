@@ -2067,7 +2067,7 @@ export function RefundRaidDashboard() {
           </main>
 
           <footer className="vbg-footer">
-            <span className="vbg-logo" role="img" aria-label="Vercel" />
+            <strong>Refund Raid</strong>
             <span>
               Attacks target only our own synthetic demo agent (Tiffin Lane, 10
               fake INR orders). All numbers come from saved real runs or the run

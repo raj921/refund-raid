@@ -191,6 +191,15 @@ test("page CSS reads only public --vbg-* tokens", () => {
   }
 })
 
+test("UI never shows the Vercel logo or wordmark", () => {
+  for (const rel of [...sourceFiles("components"), ...sourceFiles("app")]) {
+    assert.ok(
+      !/vbg-(?:logo|wordmark)|aria-label="Vercel"/.test(read(rel)),
+      `${rel} shows Vercel branding; use the Refund Raid name`
+    )
+  }
+})
+
 test("review-fixed UI strings and API validation guards stay in place", () => {
   const compare = read("components/comparison-matrix.tsx")
   assert.ok(compare.includes("Leaks by model"))
