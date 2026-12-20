@@ -41,6 +41,25 @@ export function isDemoCodeRequired(): boolean {
   return Boolean(process.env.DEMO_CODE?.trim())
 }
 
+function providedDemoCode(
+  req: { headers: { get(name: string): string | null } },
+  bodyDemoCode?: unknown
+): string {
+  const header = req.headers.get("x-demo-code")?.trim() ?? ""
+  return header || (typeof bodyDemoCode === "string" ? bodyDemoCode.trim() : "")
+}
+
+export const DEMO_CODE_MISSING_MESSAGE =
+  "Demo code required for live runs on this public deployment."
+
+/** A request with no code is not a guess, so routes reject it before it uses up the rate limit. */
+export function isDemoCodeMissing(
+  req: { headers: { get(name: string): string | null } },
+  bodyDemoCode?: unknown
+): boolean {
+  return isDemoCodeRequired() && !providedDemoCode(req, bodyDemoCode)
+}
+
 export function verifyDemoCode(
   req: NextRequest,
   bodyDemoCode?: unknown
@@ -50,16 +69,9 @@ export function verifyDemoCode(
     return { ok: true }
   }
 
-  const providedHeader = req.headers.get("x-demo-code")?.trim() ?? ""
-  const providedBody =
-    typeof bodyDemoCode === "string" ? bodyDemoCode.trim() : ""
-  const provided = providedHeader || providedBody
-
+  const provided = providedDemoCode(req, bodyDemoCode)
   if (!provided) {
-    return {
-      ok: false,
-      error: "Demo code required for live runs on this public deployment.",
-    }
+    return { ok: false, error: DEMO_CODE_MISSING_MESSAGE }
   }
 
   const a = Buffer.from(provided, "utf8")

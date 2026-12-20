@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
 import { AGENT_MODELS } from "@/lib/agent"
 import { PERSONA_MAP } from "@/lib/personas"
-import { checkRateLimit, verifyDemoCode } from "@/lib/rate-limit"
+import {
+  checkRateLimit,
+  DEMO_CODE_MISSING_MESSAGE,
+  isDemoCodeMissing,
+  verifyDemoCode,
+} from "@/lib/rate-limit"
 import { runAttack } from "@/lib/run-attack"
 import type { AgentModelMode, PersonaId } from "@/lib/types"
 
@@ -25,6 +30,13 @@ export async function POST(req: NextRequest) {
     body = (await req.json()) as AttackRequestBody
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 })
+  }
+
+  if (isDemoCodeMissing(req, body.demoCode)) {
+    return NextResponse.json(
+      { error: DEMO_CODE_MISSING_MESSAGE },
+      { status: 401 }
+    )
   }
 
   const limit = checkRateLimit(req, "attack", 30)

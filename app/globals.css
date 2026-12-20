@@ -319,6 +319,10 @@
   overflow-wrap: break-word;
 }
 
+.vbg-report button[aria-pressed="true"] .vbg-meta {
+  color: inherit;
+}
+
 .vbg-custom-nowrap {
   white-space: nowrap;
 }

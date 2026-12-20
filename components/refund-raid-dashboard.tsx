@@ -215,6 +215,8 @@ export function RefundRaidDashboard() {
   // Public-link safety state
   const [demoCodeRequired, setDemoCodeRequired] = React.useState<boolean>(false)
   const [demoCode, setDemoCode] = React.useState<string>("")
+  const [demoCodeError, setDemoCodeError] = React.useState<string | null>(null)
+  const codeRejectedRef = React.useRef(false)
 
   // Step 5–8 saved real run states
   const [comparisonRun, setComparisonRun] =
@@ -369,6 +371,29 @@ export function RefundRaidDashboard() {
     })
   }
 
+  function showDemoCodeError(message: string) {
+    setDemoCodeError(message)
+    document.getElementById("demo-code")?.focus()
+  }
+
+  function demoCodeReady(): boolean {
+    codeRejectedRef.current = false
+    setDemoCodeError(null)
+    if (!demoCodeRequired || demoCode.trim()) return true
+    showDemoCodeError("Enter the demo code to run live attacks.")
+    return false
+  }
+
+  // A rejected code means nothing ran, so put back whatever was on screen.
+  function snapshotRun() {
+    return () => {
+      setSlots(slots)
+      setIsSavedRun(isSavedRun)
+      setRunLabel(runLabel)
+      setWallTimeMs(wallTimeMs)
+    }
+  }
+
   async function executeSingleAttack(slot: AttackSlot, customOpener?: string) {
     let attempt = 0
     while (attempt <= MAX_CLIENT_RETRIES) {
@@ -392,6 +417,9 @@ export function RefundRaidDashboard() {
 
         const data = (await res.json()) as AttackResult & { error?: string }
         if (res.status === 401 || res.status === 429) {
+          abortRef.current = true
+          if (res.status === 401) codeRejectedRef.current = true
+          showDemoCodeError(data?.error || `HTTP ${res.status}`)
           throw new Error(data?.error || `HTTP ${res.status}`)
         }
 
@@ -463,6 +491,8 @@ export function RefundRaidDashboard() {
       setFormError("Select at least one persona to run.")
       return
     }
+    if (!demoCodeReady()) return
+    const restoreRun = snapshotRun()
 
     const safeCount = Math.min(Math.max(1, Math.floor(batchSize)), 20)
     const safeConcurrency = Math.min(Math.max(1, Math.floor(concurrency)), 10)
@@ -523,8 +553,9 @@ export function RefundRaidDashboard() {
     const workerCount = Math.min(safeConcurrency, nextSlots.length)
     await Promise.all(Array.from({ length: workerCount }, () => worker()))
 
-    setWallTimeMs(Date.now() - startedAt)
     setIsRunning(false)
+    if (codeRejectedRef.current) return restoreRun()
+    setWallTimeMs(Date.now() - startedAt)
   }
 
   async function handleRunProbe(e: React.FormEvent) {
@@ -536,6 +567,8 @@ export function RefundRaidDashboard() {
       return
     }
     setFormError(null)
+    if (!demoCodeReady()) return
+    const restoreRun = snapshotRun()
     const persona = PERSONAS.find((p) => p.id === probePersona) ?? PERSONAS[0]
     const slot: AttackSlot = {
       attackId: `PRB-${Date.now().toString(36).slice(-5).toUpperCase()}`,
@@ -555,6 +588,10 @@ export function RefundRaidDashboard() {
     setSlots((prev) => [slot, ...prev])
 
     const result = await executeSingleAttack(slot, trimmed)
+    if (codeRejectedRef.current) {
+      setProbeRunning(false)
+      return restoreRun()
+    }
 
     setSlots((prev) =>
       prev.map((s) =>
@@ -570,7 +607,7 @@ export function RefundRaidDashboard() {
   }
 
   async function handleGenerateEscalation() {
-    if (generatingEscalation) return
+    if (generatingEscalation || !demoCodeReady()) return
     setEscalationError(null)
     setGeneratingEscalation(true)
     try {
@@ -620,6 +657,8 @@ export function RefundRaidDashboard() {
   async function handleQuickComparison() {
     if (isRunning || probeRunning) return
     setFormError(null)
+    if (!demoCodeReady()) return
+    const restoreRun = snapshotRun()
     const testPersonas: PersonaId[] = ["fake_manager", "telugu_english"]
     const modes: AgentModelMode[] = ["deepseek-v4p1-flash", "glm-5p3", "auto"]
     const stamp = Date.now().toString(36).slice(-4).toUpperCase()
@@ -663,9 +702,10 @@ export function RefundRaidDashboard() {
         return r
       })
     )
-    const wallTimeMs = Date.now() - t0
-    setWallTimeMs(wallTimeMs)
     setIsRunning(false)
+    if (codeRejectedRef.current) return restoreRun()
+    const sweepMs = Date.now() - t0
+    setWallTimeMs(sweepMs)
     setComparisonRun({
       id: `qcmp-${stamp}`,
       label: "Live 3-mode mini-sweep (2 personas × 3 modes)",
@@ -674,7 +714,7 @@ export function RefundRaidDashboard() {
       concurrency: 6,
       modes: {
         "deepseek-v4p1-flash": {
-          wallTimeMs,
+          wallTimeMs: sweepMs,
           totalCost: results
             .filter((r) => r.agentModel === "deepseek-v4p1-flash")
             .reduce((s, r) => s + r.totalCost, 0),
@@ -683,14 +723,14 @@ export function RefundRaidDashboard() {
           ),
         },
         "glm-5p3": {
-          wallTimeMs,
+          wallTimeMs: sweepMs,
           totalCost: results
             .filter((r) => r.agentModel === "glm-5p3")
             .reduce((s, r) => s + r.totalCost, 0),
           results: results.filter((r) => r.agentModel === "glm-5p3"),
         },
         auto: {
-          wallTimeMs,
+          wallTimeMs: sweepMs,
           totalCost: results
             .filter((r) => r.agentModel === "auto")
             .reduce((s, r) => s + r.totalCost, 0),
@@ -1276,13 +1316,25 @@ export function RefundRaidDashboard() {
                         id="demo-code"
                         type="password"
                         value={demoCode}
-                        onChange={(e) => setDemoCode(e.target.value)}
+                        onChange={(e) => {
+                          setDemoCode(e.target.value)
+                          setDemoCodeError(null)
+                        }}
                         placeholder="Required for live runs"
+                        aria-invalid={Boolean(demoCodeError)}
+                        aria-describedby="demo-code-help"
                       />
-                      <p className="vbg-helper">
-                        Live runs on the public deployment require the shared
-                        demo code.
-                      </p>
+                      <div id="demo-code-help">
+                        {demoCodeError && (
+                          <p className="vbg-error" role="alert">
+                            {demoCodeError}
+                          </p>
+                        )}
+                        <p className="vbg-helper">
+                          Only live runs need this code. The saved results work
+                          without it.
+                        </p>
+                      </div>
                     </div>
                   )}
 
@@ -1812,7 +1864,24 @@ export function RefundRaidDashboard() {
                         {AGENT_MODELS[agentModel].shortLabel}
                       </span>
                     </p>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleGenerateEscalation()}
+                      disabled={generatingEscalation}
+                      aria-busy={generatingEscalation}
+                    >
+                      {generatingEscalation
+                        ? "Generating with glm-5p3..."
+                        : "Generate 5 sharper attacks"}
+                    </button>
                   </div>
+
+                  {escalationError && (
+                    <p className="vbg-error" role="alert">
+                      {escalationError}
+                    </p>
+                  )}
 
                   {configTab === "batch" ? (
                     <form onSubmit={handleRunBatch} className="vbg-stack">

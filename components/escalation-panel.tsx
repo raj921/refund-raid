@@ -35,8 +35,8 @@ export function EscalationPanel({
           </h2>
           <p className="vbg-reading">
             Leaks and near misses are fed back to <code>glm-5p3</code>, which
-            writes tougher social-engineering openers tested across all three
-            agent modes.
+            writes tougher social-engineering openers. They are not run
+            automatically: paste one into Custom attack probe to test it.
           </p>
         </div>
 

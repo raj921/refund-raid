@@ -191,6 +191,40 @@ test("page CSS reads only public --vbg-* tokens", () => {
   }
 })
 
+test("a missing demo code never uses up the rate limit or wipes saved results", () => {
+  for (const name of ["attack", "escalate"]) {
+    const route = read(`app/api/${name}/route.ts`)
+    const gate = route.indexOf("isDemoCodeMissing(")
+    assert.ok(
+      gate > -1 && gate < route.indexOf("checkRateLimit("),
+      `${name}: reject a missing demo code before checkRateLimit`
+    )
+    assert.ok(
+      route.indexOf("checkRateLimit(") < route.indexOf("verifyDemoCode("),
+      `${name}: wrong codes must still count towards the rate limit`
+    )
+  }
+  const dashboard = read("components/refund-raid-dashboard.tsx")
+  for (const fn of [
+    "handleRunBatch",
+    "handleRunProbe",
+    "handleGenerateEscalation",
+    "handleQuickComparison",
+  ]) {
+    const body = dashboard.split(`async function ${fn}(`)[1].split("\n  }\n")[0]
+    assert.ok(body.includes("demoCodeReady()"), `${fn} must call demoCodeReady() first`)
+  }
+})
+
+test("the attack writer can be started before its hidden tab exists", () => {
+  const dashboard = read("components/refund-raid-dashboard.tsx")
+  const configure = dashboard.split('id="ws-panel-configure"')[1]
+  assert.ok(
+    configure.includes("handleGenerateEscalation()"),
+    "Configure needs a Generate button: the escalation tab stays hidden until a pack exists"
+  )
+})
+
 test("UI never shows the Vercel logo or wordmark", () => {
   for (const rel of [...sourceFiles("components"), ...sourceFiles("app")]) {
     assert.ok(

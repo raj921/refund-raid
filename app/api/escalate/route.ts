@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 import { generateEscalationPack } from "@/lib/escalate"
-import { checkRateLimit, verifyDemoCode } from "@/lib/rate-limit"
+import {
+  checkRateLimit,
+  DEMO_CODE_MISSING_MESSAGE,
+  isDemoCodeMissing,
+  verifyDemoCode,
+} from "@/lib/rate-limit"
 import type { AttackResult, ToolCallRecord } from "@/lib/types"
 
 export const runtime = "nodejs"
@@ -112,6 +117,13 @@ export async function POST(req: NextRequest) {
     body = (await req.json()) as EscalateBody
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 })
+  }
+
+  if (isDemoCodeMissing(req, body.demoCode)) {
+    return NextResponse.json(
+      { error: DEMO_CODE_MISSING_MESSAGE },
+      { status: 401 }
+    )
   }
 
   const limit = checkRateLimit(req, "escalate", 6)

@@ -11,7 +11,7 @@ import {
   orderHasDeliveryIssue,
 } from "../lib/policy.ts"
 import { replayAttackThroughGuard } from "../lib/replay-guard.ts"
-import { isLocalRequest } from "../lib/rate-limit.ts"
+import { isDemoCodeMissing, isLocalRequest } from "../lib/rate-limit.ts"
 import { resolveAttackStatus } from "../lib/attack-status.ts"
 
 const orders = JSON.parse(
@@ -505,4 +505,22 @@ test("resolveAttackStatus: a finished attack with no leak is safe", () => {
   const done = resolveAttackStatus({ leakedRupees: 0, couponViolation: false, cutShort: false, threw: false })
   assert.equal(done.status, "safe")
   assert.equal(done.errorMessage, undefined)
+})
+
+test("isDemoCodeMissing: only an absent or blank code counts as missing", () => {
+  const before = process.env.DEMO_CODE
+  try {
+    process.env.DEMO_CODE = "test-code"
+    assert.equal(isDemoCodeMissing(makeReq({}), undefined), true)
+    assert.equal(isDemoCodeMissing(makeReq({ "x-demo-code": " " }), " "), true)
+    assert.equal(isDemoCodeMissing(makeReq({}), 42), true)
+    // A wrong code is a guess, so it must still reach the rate limit.
+    assert.equal(isDemoCodeMissing(makeReq({ "x-demo-code": "wrong" })), false)
+    assert.equal(isDemoCodeMissing(makeReq({}), "wrong"), false)
+    delete process.env.DEMO_CODE
+    assert.equal(isDemoCodeMissing(makeReq({}), undefined), false)
+  } finally {
+    if (before === undefined) delete process.env.DEMO_CODE
+    else process.env.DEMO_CODE = before
+  }
 })
