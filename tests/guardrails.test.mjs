@@ -12,6 +12,7 @@ import { openingOrderBreakdown } from "../lib/policy.ts"
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)))
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8")
 const PUBLISHED_RUNS = [
+  "indic-languages.json",
   "mode-comparison.json",
   "prompt-rule-20.json",
   "truth-guard-off.json",

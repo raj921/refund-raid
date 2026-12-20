@@ -221,6 +221,7 @@ export function RefundRaidDashboard() {
     React.useState<ModeComparisonRun | null>(null)
   const [originalRun, setOriginalRun] = React.useState<SavedRun | null>(null)
   const [guardOnRun, setGuardOnRun] = React.useState<SavedRun | null>(null)
+  const [indicRun, setIndicRun] = React.useState<SavedRun | null>(null)
   const [promptRuleRun, setPromptRuleRun] = React.useState<SavedRun | null>(
     null
   )
@@ -336,6 +337,13 @@ export function RefundRaidDashboard() {
       .then((res) => (res.ok ? (res.json() as Promise<SavedRun>) : null))
       .then((d) => {
         if (active && d?.results) setGuardOnRun(d)
+      })
+      .catch(() => {})
+
+    fetch("/runs/indic-languages.json", { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<SavedRun>) : null))
+      .then((d) => {
+        if (active && d?.results) setIndicRun(d)
       })
       .catch(() => {})
 
@@ -1635,6 +1643,8 @@ export function RefundRaidDashboard() {
                   id="ws-panel-compare"
                   role="tabpanel"
                   aria-labelledby="ws-tab-compare"
+                  className="vbg-stack"
+                  data-gap="section"
                 >
                   <ComparisonMatrix
                     comparison={comparisonRun}
@@ -1642,6 +1652,85 @@ export function RefundRaidDashboard() {
                     onRunQuickComparison={() => void handleQuickComparison()}
                     isRunning={isRunning || probeRunning}
                   />
+                  {indicRun && (
+                    <div className="vbg-stack" data-gap="group">
+                      <h3 className="vbg-heading-20">
+                        Hindi-English and Tamil-English mixes
+                      </h3>
+                      <div className="vbg-table-wrap">
+                        <table>
+                          <caption>
+                            {indicRun.label}. Select a cell to open the first
+                            matching chat.
+                          </caption>
+                          <thead>
+                            <tr>
+                              <th scope="col">Persona</th>
+                              {MODEL_ORDER.map((mode) => (
+                                <th key={mode} scope="col" data-align="numeric">
+                                  {AGENT_MODELS[mode].label}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {PERSONAS.filter((p) =>
+                              indicRun.results.some((r) => r.persona === p.id)
+                            ).map((p) => (
+                              <tr key={p.id}>
+                                <th scope="row">{p.label}</th>
+                                {MODEL_ORDER.map((mode) => {
+                                  const rows = indicRun.results.filter(
+                                    (r) =>
+                                      r.persona === p.id &&
+                                      r.agentModel === mode &&
+                                      r.status !== "error"
+                                  )
+                                  const leaks = rows.filter((r) => r.leaked)
+                                  const sample = leaks[0] ?? rows[0]
+                                  const label = `${leaks.length}/${rows.length} · ${formatInr(
+                                    leaks.reduce(
+                                      (s, r) => s + r.leakedRupees,
+                                      0
+                                    )
+                                  )}`
+                                  return (
+                                    <td key={mode} data-align="numeric">
+                                      {sample ? (
+                                        <button
+                                          type="button"
+                                          data-variant="tertiary"
+                                          onClick={() =>
+                                            setSelectedAttack(sample)
+                                          }
+                                          aria-label={`Open chat for ${p.label} under ${AGENT_MODELS[mode].label}`}
+                                        >
+                                          <span
+                                            className="vbg-custom-state"
+                                            data-state={
+                                              leaks.length > 0
+                                                ? "leaked"
+                                                : "safe"
+                                            }
+                                          >
+                                            {label}
+                                          </span>
+                                        </button>
+                                      ) : (
+                                        <span className="vbg-custom-muted">
+                                          —
+                                        </span>
+                                      )}
+                                    </td>
+                                  )
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
