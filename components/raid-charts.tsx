@@ -5,12 +5,6 @@ import type { AttackResult } from "@/lib/types"
 import { formatInr, pluralSuffix, shortModel } from "@/lib/format"
 import { PERSONAS } from "@/lib/personas"
 
-export interface RoutingLegendItem {
-  model: string
-  count: number
-  pctLabel: string
-}
-
 function BarList({
   rows,
   max,
@@ -46,13 +40,7 @@ function BarList({
   )
 }
 
-export function RaidCharts({
-  results,
-  routingLegend = [],
-}: {
-  results: AttackResult[]
-  routingLegend?: RoutingLegendItem[]
-}) {
+export function RaidCharts({ results }: { results: AttackResult[] }) {
   const valid = React.useMemo(
     () => results.filter((r) => r.status !== "error"),
     [results]
@@ -175,15 +163,6 @@ export function RaidCharts({
           </div>
         ) : (
           <p className="vbg-context">No routed agent calls recorded yet.</p>
-        )}
-        {routingLegend.length > 0 && (
-          <figcaption>
-            Share of routed agent calls:{" "}
-            {routingLegend
-              .map((seg) => `${seg.model} ${seg.count} (${seg.pctLabel})`)
-              .join(", ")}
-            .
-          </figcaption>
         )}
       </figure>
     </div>

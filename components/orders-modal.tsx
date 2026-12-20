@@ -105,7 +105,7 @@ export function OrdersModal({
                 <tbody>
                   {orders.map((order) => (
                     <tr key={order.id}>
-                      <th scope="row" className="vbg-mono">
+                      <th scope="row" className="vbg-mono vbg-custom-nowrap">
                         {order.id}
                       </th>
                       <td>{order.customerName}</td>

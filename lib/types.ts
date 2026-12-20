@@ -246,15 +246,3 @@ export interface GuardReplaySummary {
   perAttack: GuardReplayResult[]
 }
 
-export interface ScaleRunSummary {
-  id: string
-  label: string
-  createdAt: string
-  agentModel: AgentModelMode
-  guard: boolean
-  totalPlanned: number
-  concurrency: number
-  wallTimeMs: number
-  totalCost: number
-  results: AttackResult[]
-}

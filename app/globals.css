@@ -280,8 +280,8 @@
 }
 
 .vbg-custom-cells {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(10, 16px);
   gap: var(--vbg-space-1);
 }
 
@@ -297,7 +297,7 @@
   background: var(--vbg-color-error);
 }
 
-@media (max-width: 599px) {
+@media (max-width: 899px) {
   .vbg-custom-strip-row {
     grid-template-columns: minmax(0, 1fr) max-content;
   }
@@ -306,6 +306,33 @@
     grid-column: 1 / -1;
     grid-row: 2;
   }
+}
+
+@media (min-width: 640px) {
+  .vbg-custom-cells {
+    grid-template-columns: repeat(20, 16px);
+  }
+}
+
+.vbg-custom-persona {
+  display: block;
+  overflow-wrap: break-word;
+}
+
+.vbg-custom-nowrap {
+  white-space: nowrap;
+}
+
+.vbg-custom-hero-proof {
+  display: grid;
+  gap: var(--vbg-space-4);
+  padding-left: var(--vbg-space-5);
+  border-left: 1px solid var(--vbg-border-default);
+}
+
+.vbg-custom-hero-part {
+  display: grid;
+  gap: var(--vbg-space-1);
 }
 
 .vbg-custom-row-link {
@@ -328,7 +355,7 @@
 }
 
 .vbg-custom-choice:has(input:checked) {
-  border-color: var(--vbg-gray-1000);
+  border-color: var(--vbg-text-primary);
   background: var(--vbg-surface-secondary);
 }
 
@@ -371,6 +398,6 @@
 }
 
 .vbg-custom-devbar a[aria-current="page"] {
-  background: var(--vbg-gray-1000);
-  color: var(--vbg-background-100);
+  background: var(--vbg-text-primary);
+  color: var(--vbg-surface-primary);
 }

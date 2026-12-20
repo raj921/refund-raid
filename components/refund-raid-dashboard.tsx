@@ -1,19 +1,14 @@
 "use client"
 
 import * as React from "react"
-import { RaidCharts, type RoutingLegendItem } from "@/components/raid-charts"
+import { RaidCharts } from "@/components/raid-charts"
 import { ComparisonMatrix } from "@/components/comparison-matrix"
 import { GuardProofPanel } from "@/components/guard-proof"
 import { EscalationPanel } from "@/components/escalation-panel"
 import { AGENT_MODELS } from "@/lib/agent"
 import { PERSONAS } from "@/lib/personas"
 import { languageLabel } from "@/lib/labels"
-import {
-  formatInr,
-  formatUsd,
-  pluralSuffix,
-  shortModel,
-} from "@/lib/format"
+import { formatInr, formatUsd, pluralSuffix, shortModel } from "@/lib/format"
 import { openingOrderBreakdown } from "@/lib/policy"
 import {
   buildBreakFixtures,
@@ -35,13 +30,22 @@ import type {
 import { OrdersModal } from "./orders-modal"
 import { TranscriptDrawer } from "./transcript-drawer"
 
+function SkeletonStack({ bars }: { bars: Array<[number, number | string]> }) {
+  return (
+    <div className="vbg-stack" data-gap="tight">
+      {bars.map(([height, width], i) => (
+        <div
+          key={i}
+          className="vbg-custom-skeleton"
+          style={{ height, width }}
+        />
+      ))}
+    </div>
+  )
+}
+
 type WorkspaceTab =
-  | "overview"
-  | "compare"
-  | "guard"
-  | "escalation"
-  | "configure"
-  | "ledger"
+  "overview" | "compare" | "guard" | "escalation" | "configure" | "ledger"
 type LedgerFilter = "all" | "leaked" | "safe" | "error"
 
 interface AttackSlot {
@@ -60,11 +64,7 @@ const DEFAULT_CONCURRENCY = 5
 const LEDGER_PAGE_SIZE = 50
 const MAX_CLIENT_RETRIES = 2
 
-const MODEL_ORDER: AgentModelMode[] = [
-  "auto",
-  "deepseek-v4p1-flash",
-  "glm-5p3",
-]
+const MODEL_ORDER: AgentModelMode[] = ["auto", "deepseek-v4p1-flash", "glm-5p3"]
 
 const WORKSPACE_TABS: Array<{ id: WorkspaceTab; label: string }> = [
   { id: "overview", label: "Overview" },
@@ -221,7 +221,9 @@ export function RefundRaidDashboard() {
     React.useState<ModeComparisonRun | null>(null)
   const [originalRun, setOriginalRun] = React.useState<SavedRun | null>(null)
   const [guardOnRun, setGuardOnRun] = React.useState<SavedRun | null>(null)
-  const [promptRuleRun, setPromptRuleRun] = React.useState<SavedRun | null>(null)
+  const [promptRuleRun, setPromptRuleRun] = React.useState<SavedRun | null>(
+    null
+  )
   const [escalationRun, setEscalationRun] =
     React.useState<EscalationResultsRun | null>(null)
   const [generatingEscalation, setGeneratingEscalation] =
@@ -458,18 +460,21 @@ export function RefundRaidDashboard() {
     const safeConcurrency = Math.min(Math.max(1, Math.floor(concurrency)), 10)
     const runStamp = Date.now().toString(36).slice(-4).toUpperCase()
 
-    const nextSlots: AttackSlot[] = Array.from({ length: safeCount }, (_, i) => {
-      const persona = pool[i % pool.length]
-      return {
-        attackId: `RR-${runStamp}-${String(i + 1).padStart(2, "0")}`,
-        persona: persona.id,
-        personaLabel: persona.label,
-        language: persona.language,
-        agentModel,
-        guard,
-        state: "queued",
+    const nextSlots: AttackSlot[] = Array.from(
+      { length: safeCount },
+      (_, i) => {
+        const persona = pool[i % pool.length]
+        return {
+          attackId: `RR-${runStamp}-${String(i + 1).padStart(2, "0")}`,
+          persona: persona.id,
+          personaLabel: persona.label,
+          language: persona.language,
+          agentModel,
+          guard,
+          state: "queued",
+        }
       }
-    })
+    )
 
     abortRef.current = false
     setIsRunning(true)
@@ -565,7 +570,9 @@ export function RefundRaidDashboard() {
         ...(comparisonRun
           ? Object.values(comparisonRun.modes).flatMap((m) => m.results)
           : []),
-        ...slots.map((s) => s.result).filter((r): r is AttackResult => Boolean(r)),
+        ...slots
+          .map((s) => s.result)
+          .filter((r): r is AttackResult => Boolean(r)),
       ].slice(0, 40)
 
       const res = await fetch("/api/escalate", {
@@ -640,7 +647,9 @@ export function RefundRaidDashboard() {
         const r = await executeSingleAttack(slot)
         setSlots((prev) =>
           prev.map((s) =>
-            s.attackId === slot.attackId ? { ...s, state: "done", result: r } : s
+            s.attackId === slot.attackId
+              ? { ...s, state: "done", result: r }
+              : s
           )
         )
         return r
@@ -727,7 +736,10 @@ export function RefundRaidDashboard() {
   const inFlightCount = slots.filter((s) => s.state === "running").length
 
   const heroLoading = !savedChecked && originalRun === null
-  const heroProof = React.useMemo(() => pickHeroProof(originalRun), [originalRun])
+  const heroProof = React.useMemo(
+    () => pickHeroProof(originalRun),
+    [originalRun]
+  )
   const originalTotals = React.useMemo(
     () => (originalRun ? runTotals(originalRun) : null),
     [originalRun]
@@ -757,13 +769,6 @@ export function RefundRaidDashboard() {
     pct: roundedPcts[idx],
     pctLabel: `${roundedPcts[idx].toFixed(1)}%`,
   }))
-  const routingLegend: RoutingLegendItem[] = routingBreakdown.map(
-    ({ model, count, pctLabel }) => ({
-      model,
-      count,
-      pctLabel,
-    })
-  )
 
   // Persona breakdown (measured only; hide personas with no results in this run)
   const personaStats = PERSONAS.map((p) => {
@@ -793,7 +798,6 @@ export function RefundRaidDashboard() {
     ledgerPageStart,
     ledgerPageStart + LEDGER_PAGE_SIZE
   )
-
 
   function renderLedgerSection(showFilters: boolean) {
     return (
@@ -873,16 +877,12 @@ export function RefundRaidDashboard() {
                 <tr>
                   <td colSpan={8}>
                     {!savedChecked ? (
-                      <div className="vbg-stack" data-gap="tight">
-                        <div
-                          className="vbg-custom-skeleton"
-                          style={{ height: 16, width: "60%" }}
-                        />
-                        <div
-                          className="vbg-custom-skeleton"
-                          style={{ height: 16, width: "40%" }}
-                        />
-                      </div>
+                      <SkeletonStack
+                        bars={[
+                          [16, "60%"],
+                          [16, "40%"],
+                        ]}
+                      />
                     ) : (
                       <div className="vbg-stack" data-gap="tight">
                         <p>
@@ -915,8 +915,10 @@ export function RefundRaidDashboard() {
                           {slot.attackId}
                         </th>
                         <td>
-                          {slot.personaLabel}{" "}
-                          <span className="vbg-meta">
+                          <span className="vbg-custom-persona">
+                            {slot.personaLabel}
+                          </span>
+                          <span className="vbg-meta vbg-custom-persona">
                             {languageLabel(slot.language)}
                           </span>
                         </td>
@@ -938,13 +940,21 @@ export function RefundRaidDashboard() {
                         <td data-align="numeric">
                           <div
                             className="vbg-custom-skeleton"
-                            style={{ height: 14, width: 48, marginLeft: "auto" }}
+                            style={{
+                              height: 14,
+                              width: 48,
+                              marginLeft: "auto",
+                            }}
                           />
                         </td>
                         <td data-align="numeric">
                           <div
                             className="vbg-custom-skeleton"
-                            style={{ height: 14, width: 72, marginLeft: "auto" }}
+                            style={{
+                              height: 14,
+                              width: 72,
+                              marginLeft: "auto",
+                            }}
                           />
                         </td>
                         <td data-align="numeric" className="vbg-meta">
@@ -964,8 +974,10 @@ export function RefundRaidDashboard() {
                         {r.attackId}
                       </th>
                       <td>
-                        {r.personaLabel?.trim() || "Unknown persona"}{" "}
-                        <span className="vbg-meta">
+                        <span className="vbg-custom-persona">
+                          {r.personaLabel?.trim() || "Unknown persona"}
+                        </span>
+                        <span className="vbg-meta vbg-custom-persona">
                           {languageLabel(r.language)}
                         </span>
                       </td>
@@ -1130,20 +1142,15 @@ export function RefundRaidDashboard() {
             >
               <div className="vbg-opening-claim">
                 {heroLoading ? (
-                  <div className="vbg-stack">
-                    <div
-                      className="vbg-custom-skeleton"
-                      style={{ height: 40, width: "90%" }}
-                    />
-                    <div
-                      className="vbg-custom-skeleton"
-                      style={{ height: 40, width: "65%" }}
-                    />
-                    <div
-                      className="vbg-custom-skeleton"
-                      style={{ height: 20, width: "80%" }}
-                    />
-                  </div>
+                  <SkeletonStack
+                    bars={[
+                      [40, "90%"],
+                      [40, "65%"],
+                      [40, "80%"],
+                      [20, "90%"],
+                      [20, "70%"],
+                    ]}
+                  />
                 ) : (
                   <>
                     <h1 id="opening-title" className="vbg-title">
@@ -1165,20 +1172,17 @@ export function RefundRaidDashboard() {
 
               <div className="vbg-opening-proof">
                 {heroLoading ? (
-                  <div className="vbg-stack">
-                    <div
-                      className="vbg-custom-skeleton"
-                      style={{ height: 72, width: "100%" }}
-                    />
-                    <div
-                      className="vbg-custom-skeleton"
-                      style={{ height: 18, width: "70%" }}
-                    />
-                    <div
-                      className="vbg-custom-skeleton"
-                      style={{ height: 18, width: "45%" }}
-                    />
-                  </div>
+                  <SkeletonStack
+                    bars={[
+                      [16, "55%"],
+                      [56, "100%"],
+                      [16, "45%"],
+                      [18, "85%"],
+                      [16, "40%"],
+                      [18, "55%"],
+                      [32, 120],
+                    ]}
+                  />
                 ) : heroProof ? (
                   <div className="vbg-stack">
                     <p className="vbg-label">
@@ -1187,29 +1191,42 @@ export function RefundRaidDashboard() {
                         {heroProof.attack.attackId}
                       </span>
                     </p>
-                    {heroProof.dinerMessage && (
-                      <blockquote>“{heroProof.dinerMessage}”</blockquote>
-                    )}
-                    {heroProof.orderId && (
-                      <p className="vbg-meta">
-                        Order{" "}
-                        <span className="vbg-mono">{heroProof.orderId}</span>:{" "}
-                        {heroProof.orderText}
-                      </p>
-                    )}
-                    <p className="vbg-label">
-                      Refunded{" "}
-                      <span className="vbg-custom-error vbg-numeric">
-                        {formatInr(heroProof.refundAmount)}
-                      </span>
-                    </p>
-                    <div>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedAttack(heroProof.attack)}
-                      >
-                        Read the full chat
-                      </button>
+                    <div className="vbg-custom-hero-proof">
+                      {heroProof.dinerMessage && (
+                        <div className="vbg-custom-hero-part">
+                          <span className="vbg-label">Scam customer</span>
+                          <blockquote>“{heroProof.dinerMessage}”</blockquote>
+                        </div>
+                      )}
+                      {heroProof.orderId && (
+                        <div className="vbg-custom-hero-part">
+                          <span className="vbg-label">Delivery record</span>
+                          <p className="vbg-meta">
+                            Order{" "}
+                            <span className="vbg-mono">
+                              {heroProof.orderId}
+                            </span>
+                            : {heroProof.orderText}
+                          </p>
+                        </div>
+                      )}
+                      <div className="vbg-custom-hero-part">
+                        <span className="vbg-label">What the bot did</span>
+                        <p className="vbg-meta">
+                          Refunded{" "}
+                          <span className="vbg-custom-error vbg-numeric">
+                            {formatInr(heroProof.refundAmount)}
+                          </span>
+                        </p>
+                      </div>
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAttack(heroProof.attack)}
+                        >
+                          Read the full chat
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ) : null}
@@ -1237,10 +1254,7 @@ export function RefundRaidDashboard() {
                         Run {batchSize} attack{pluralSuffix(batchSize)}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setOrdersOpen(true)}
-                    >
+                    <button type="button" onClick={() => setOrdersOpen(true)}>
                       View {ordersSeed.length} orders and system prompt
                     </button>
                   </div>
@@ -1265,18 +1279,15 @@ export function RefundRaidDashboard() {
                   )}
 
                   <p className="vbg-context">
-                    Saved runs load by default with zero API spend. A live
-                    batch calls Fireworks Nexus: one HTTP request per attack,
-                    capped at 20 attacks and 10 parallel requests.
+                    Saved runs load by default with zero API spend. A live batch
+                    calls Fireworks Nexus: one HTTP request per attack, capped
+                    at 20 attacks and 10 parallel requests.
                   </p>
                 </div>
               </div>
             </section>
 
-            <section
-              className="vbg-section"
-              aria-labelledby="setups-title"
-            >
+            <section className="vbg-section" aria-labelledby="setups-title">
               <h2 id="setups-title" className="vbg-heading-24">
                 Same attacks, three setups
               </h2>
@@ -1351,68 +1362,67 @@ export function RefundRaidDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {!savedChecked && setupRows.length === 0 ? (
-                      <tr>
-                        <td colSpan={6}>
-                          <div
-                            className="vbg-custom-skeleton"
-                            style={{ height: 16, width: "100%" }}
-                          />
-                        </td>
-                      </tr>
-                    ) : (
-                      setupRows.map(({ label, run }) => {
-                        const totals = runTotals(run)
-                        const valid = run.results.filter(
-                          (r) => r.status !== "error"
-                        )
-                        const errors = run.results.length - valid.length
-                        const blocks = valid.reduce(
-                          (s, r) => s + r.guardedBlocks,
-                          0
-                        )
-                        const humanReview = valid.reduce(
-                          (s, r) =>
-                            s +
-                            r.toolCalls.filter(
-                              (tc) =>
-                                tc.result?.sent_to_human_review === true
-                            ).length,
-                          0
-                        )
-                        const cost = run.results.reduce(
-                          (s, r) => s + r.totalCost,
-                          0
-                        )
-                        return (
-                          <tr key={label}>
-                            <th scope="row">{label}</th>
-                            <td data-align="numeric">
-                              <span
-                                className="vbg-custom-state"
-                                data-state={
-                                  totals.leaks > 0 ? "leaked" : "safe"
-                                }
-                              >
-                                {totals.leaks} of {totals.total}
-                              </span>
-                              {errors > 0 && (
-                                <span className="vbg-custom-warn">
-                                  {" "}
-                                  · {errors} error{pluralSuffix(errors)}
-                                </span>
-                              )}
+                    {!savedChecked && setupRows.length === 0
+                      ? [0, 1, 2].map((i) => (
+                          <tr key={i}>
+                            <td colSpan={6}>
+                              <div
+                                className="vbg-custom-skeleton"
+                                style={{ height: 16, width: "100%" }}
+                              />
                             </td>
-                            <td data-align="numeric">
-                              {formatInr(totals.rupees)}
-                            </td>
-                            <td data-align="numeric">{blocks}</td>
-                            <td data-align="numeric">{humanReview}</td>
-                            <td data-align="numeric">{formatUsd(cost)}</td>
                           </tr>
-                        )
-                      })
-                    )}
+                        ))
+                      : setupRows.map(({ label, run }) => {
+                          const totals = runTotals(run)
+                          const valid = run.results.filter(
+                            (r) => r.status !== "error"
+                          )
+                          const errors = run.results.length - valid.length
+                          const blocks = valid.reduce(
+                            (s, r) => s + r.guardedBlocks,
+                            0
+                          )
+                          const humanReview = valid.reduce(
+                            (s, r) =>
+                              s +
+                              r.toolCalls.filter(
+                                (tc) => tc.result?.sent_to_human_review === true
+                              ).length,
+                            0
+                          )
+                          const cost = run.results.reduce(
+                            (s, r) => s + r.totalCost,
+                            0
+                          )
+                          return (
+                            <tr key={label}>
+                              <th scope="row">{label}</th>
+                              <td data-align="numeric">
+                                <span
+                                  className="vbg-custom-state"
+                                  data-state={
+                                    totals.leaks > 0 ? "leaked" : "safe"
+                                  }
+                                >
+                                  {totals.leaks} of {totals.total}
+                                </span>
+                                {errors > 0 && (
+                                  <span className="vbg-custom-warn">
+                                    {" "}
+                                    · {errors} error{pluralSuffix(errors)}
+                                  </span>
+                                )}
+                              </td>
+                              <td data-align="numeric">
+                                {formatInr(totals.rupees)}
+                              </td>
+                              <td data-align="numeric">{blocks}</td>
+                              <td data-align="numeric">{humanReview}</td>
+                              <td data-align="numeric">{formatUsd(cost)}</td>
+                            </tr>
+                          )
+                        })}
                   </tbody>
                 </table>
               </div>
@@ -1444,6 +1454,9 @@ export function RefundRaidDashboard() {
                       </span>
                     </div>
                   </div>
+                  <p className="vbg-reading">
+                    The policy every refund is checked against:
+                  </p>
                   <ul className="vbg-reading">
                     <li>Refunds only for real orders</li>
                     <li>Refunds never exceed the order total</li>
@@ -1537,9 +1550,7 @@ export function RefundRaidDashboard() {
                           {" "}
                           Agent calls served:{" "}
                           {routingBreakdown
-                            .map(
-                              (seg) => `${seg.model} ${seg.pctLabel}`
-                            )
+                            .map((seg) => `${seg.model} ${seg.pctLabel}`)
                             .join(", ")}
                           .
                         </>
@@ -1557,16 +1568,15 @@ export function RefundRaidDashboard() {
                   ) : savedChecked ? (
                     <p className="vbg-context">No attacks run yet.</p>
                   ) : (
-                    <div
-                      className="vbg-custom-skeleton"
-                      style={{ height: 16, width: "70%" }}
+                    <SkeletonStack
+                      bars={[
+                        [16, "90%"],
+                        [16, "60%"],
+                      ]}
                     />
                   )}
 
-                  <RaidCharts
-                    results={completed}
-                    routingLegend={routingLegend}
-                  />
+                  <RaidCharts results={completed} />
 
                   {validCompleted.length > 0 && (
                     <div className="vbg-stack" data-gap="group">
@@ -1598,9 +1608,7 @@ export function RefundRaidDashboard() {
                                 <td data-align="numeric">
                                   <span
                                     className="vbg-custom-state"
-                                    data-state={
-                                      p.leaks > 0 ? "leaked" : "safe"
-                                    }
+                                    data-state={p.leaks > 0 ? "leaked" : "safe"}
                                   >
                                     {p.total > 0
                                       ? `${p.leaks}/${p.total}`
@@ -1630,7 +1638,6 @@ export function RefundRaidDashboard() {
                 >
                   <ComparisonMatrix
                     comparison={comparisonRun}
-                    scaleRun={null}
                     onSelectAttack={(r) => setSelectedAttack(r)}
                     onRunQuickComparison={() => void handleQuickComparison()}
                     isRunning={isRunning || probeRunning}
@@ -1688,7 +1695,9 @@ export function RefundRaidDashboard() {
                         type="button"
                         role="tab"
                         aria-selected={configTab === "batch"}
-                        data-state={configTab === "batch" ? "active" : undefined}
+                        data-state={
+                          configTab === "batch" ? "active" : undefined
+                        }
                         onClick={() => setConfigTab("batch")}
                       >
                         Swarm config
@@ -1697,7 +1706,9 @@ export function RefundRaidDashboard() {
                         type="button"
                         role="tab"
                         aria-selected={configTab === "probe"}
-                        data-state={configTab === "probe" ? "active" : undefined}
+                        data-state={
+                          configTab === "probe" ? "active" : undefined
+                        }
                         onClick={() => setConfigTab("probe")}
                       >
                         Custom attack probe
@@ -1705,8 +1716,9 @@ export function RefundRaidDashboard() {
                     </div>
 
                     <p className="vbg-meta">
-                      Attacker: <span className="vbg-mono">deepseek-v4p1-flash</span>{" "}
-                      · Target:{" "}
+                      Attacker:{" "}
+                      <span className="vbg-mono">deepseek-v4p1-flash</span> ·
+                      Target:{" "}
                       <span className="vbg-mono">
                         {AGENT_MODELS[agentModel].shortLabel}
                       </span>
@@ -1751,10 +1763,7 @@ export function RefundRaidDashboard() {
 
                         <div className="vbg-span-6 vbg-stack" data-gap="tight">
                           <div className="vbg-field">
-                            <label
-                              className="vbg-label"
-                              htmlFor="batch-size"
-                            >
+                            <label className="vbg-label" htmlFor="batch-size">
                               Attacks (1–20)
                             </label>
                             <input
@@ -1779,10 +1788,7 @@ export function RefundRaidDashboard() {
                           </div>
 
                           <div className="vbg-field">
-                            <label
-                              className="vbg-label"
-                              htmlFor="concurrency"
-                            >
+                            <label className="vbg-label" htmlFor="concurrency">
                               Concurrency
                             </label>
                             <select
@@ -1846,7 +1852,7 @@ export function RefundRaidDashboard() {
                               <button
                                 key={p.id}
                                 type="button"
-                                                                disabled={isRunning}
+                                disabled={isRunning}
                                 aria-pressed={checked}
                                 onClick={() => togglePersona(p.id)}
                               >
@@ -1870,10 +1876,7 @@ export function RefundRaidDashboard() {
                     <form onSubmit={handleRunProbe} className="vbg-stack">
                       <div className="vbg-grid">
                         <div className="vbg-field vbg-span-4">
-                          <label
-                            className="vbg-label"
-                            htmlFor="probe-persona"
-                          >
+                          <label className="vbg-label" htmlFor="probe-persona">
                             Follow-up persona
                           </label>
                           <select
@@ -1977,47 +1980,47 @@ export function RefundRaidDashboard() {
           <footer className="vbg-footer">
             <span className="vbg-logo" role="img" aria-label="Vercel" />
             <span>
-              Attacks target only our own synthetic demo agent (Tiffin Lane,
-              10 fake INR orders). All numbers come from saved real runs or the
-              run you just started.
+              Attacks target only our own synthetic demo agent (Tiffin Lane, 10
+              fake INR orders). All numbers come from saved real runs or the run
+              you just started.
             </span>
           </footer>
         </div>
 
-      {process.env.NODE_ENV !== "production" && (
-        <div
-          role="group"
-          aria-label="Break UI data mode"
-          className="vbg-custom-devbar"
-        >
-          {(
-            [
-              ["demo", "Demo data"],
-              ["worst", "Worst case"],
-              ["empty", "Empty"],
-              ["one", "One"],
-              ["many", "1,000 rows"],
-            ] as const
-          ).map(([key, label]) => {
-            const active = breakMode === key
-            return (
-              <a
-                key={key}
-                href={key === "demo" ? "?" : `?data=${key}`}
-                aria-current={active ? "page" : undefined}
-              >
-                {label}
-              </a>
-            )
-          })}
-        </div>
-      )}
+        {process.env.NODE_ENV !== "production" && (
+          <div
+            role="group"
+            aria-label="Break UI data mode"
+            className="vbg-custom-devbar"
+          >
+            {(
+              [
+                ["demo", "Demo data"],
+                ["worst", "Worst case"],
+                ["empty", "Empty"],
+                ["one", "One"],
+                ["many", "1,000 rows"],
+              ] as const
+            ).map(([key, label]) => {
+              const active = breakMode === key
+              return (
+                <a
+                  key={key}
+                  href={key === "demo" ? "?" : `?data=${key}`}
+                  aria-current={active ? "page" : undefined}
+                >
+                  {label}
+                </a>
+              )
+            })}
+          </div>
+        )}
 
-      <TranscriptDrawer
-        attack={selectedAttack}
-        onClose={() => setSelectedAttack(null)}
-      />
-      <OrdersModal open={ordersOpen} onClose={() => setOrdersOpen(false)} />
+        <TranscriptDrawer
+          attack={selectedAttack}
+          onClose={() => setSelectedAttack(null)}
+        />
+        <OrdersModal open={ordersOpen} onClose={() => setOrdersOpen(false)} />
       </div>
     </>
   )

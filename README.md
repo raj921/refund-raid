@@ -55,8 +55,7 @@ node --test tests/policy.test.mjs
 
 ## Third-party credits
 - Report design system: Vercel brand guidelines and report primitives (`public/vercel-brand.css`, served byte-identical from `https://vercel.com/geist/vercel-brand.css`), Geist and Geist Mono via `next/font/google`, and the Vercel wordmark and triangle masks.
-- Earlier UI libraries are still present under `components/23rd`, `components/evilcharts` and `components/ui` but are not rendered by the current report: [23rd.dev](https://23rd.dev/), [uiarc.dev](https://uiarc.dev/), [evilcharts.com](https://evilcharts.com/), [Interfere Design System](https://design.interfere.com/), [StyleMoth](https://stylemoth.com/sites), [@phosphor-icons/react](https://phosphoricons.com/) (MIT), shadcn/ui (`@ui-sdk/react`).
-- Core stack: Next.js 16, React 19, Tailwind CSS v4, Motion, Apache ECharts.
+- Core stack: Next.js 16, React 19, Tailwind CSS v4.
 
 ## Buildathon rules
 - Attack only our own synthetic demo agent (Tiffin Lane). Never a real company's bot.

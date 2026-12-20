@@ -2,7 +2,6 @@ import type { Metadata } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
-import { cn } from "@/lib/utils"
 
 const geistSans = Geist({
   subsets: ["latin"],
@@ -29,7 +28,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("antialiased", geistSans.variable, geistMono.variable)}
+      className={`antialiased ${geistSans.variable} ${geistMono.variable}`}
     >
       <head>
         <link rel="stylesheet" href="/vercel-brand.css" precedence="vbg" />

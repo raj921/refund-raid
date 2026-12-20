@@ -181,6 +181,15 @@ test("UI files avoid banned decorative classes and Step labels", () => {
   }
 })
 
+test("page CSS reads only public --vbg-* tokens", () => {
+  const publicToken =
+    /^--vbg-(surface-(primary|secondary|contrast)|text-(primary|secondary|on-contrast(-secondary)?)|border-(subtle|default|strong|on-contrast)|focus|color-(info|success|warning|error)|chart-[1-6]|space-(1|2|3|4|5|6|8|10|12|16)|radius(-small)?|type-[a-z-]+|weight-[a-z]+|leading-[a-z-]+)$/
+  const used = [...read("app/globals.css").matchAll(/var\((--vbg-[a-z0-9-]+)/g)].map((m) => m[1])
+  for (const token of used) {
+    assert.ok(publicToken.test(token), `app/globals.css uses non-public token ${token}`)
+  }
+})
+
 test("review-fixed UI strings and API validation guards stay in place", () => {
   const compare = read("components/comparison-matrix.tsx")
   assert.ok(compare.includes("Leaks by model"))

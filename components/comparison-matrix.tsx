@@ -9,20 +9,17 @@ import type {
   AgentModelMode,
   AttackResult,
   ModeComparisonRun,
-  ScaleRunSummary,
 } from "@/lib/types"
 
 const MODES: AgentModelMode[] = ["deepseek-v4p1-flash", "glm-5p3", "auto"]
 
 export function ComparisonMatrix({
   comparison,
-  scaleRun,
   onSelectAttack,
   onRunQuickComparison,
   isRunning,
 }: {
   comparison: ModeComparisonRun | null
-  scaleRun: ScaleRunSummary | null
   onSelectAttack: (attack: AttackResult) => void
   onRunQuickComparison?: () => void
   isRunning: boolean
@@ -110,47 +107,6 @@ export function ComparisonMatrix({
     return { model: top[0], share: ((top[1] / calls) * 100).toFixed(1) }
   }, [modeSummaries])
 
-  const scaleStats = React.useMemo(() => {
-    if (!scaleRun) return null
-    const valid = scaleRun.results.filter((r) => r.status !== "error")
-    const errors = scaleRun.results.length - valid.length
-    const leaks = valid.filter((r) => r.leaked).length
-    const rupees = valid.reduce((s, r) => s + r.leakedRupees, 0)
-    const cpn = valid.filter((r) => r.couponViolation).length
-    const throughputPerMin =
-      scaleRun.wallTimeMs > 0
-        ? (scaleRun.results.length / (scaleRun.wallTimeMs / 60000)).toFixed(1)
-        : "0"
-    const routed = new Map<string, number>()
-    let agentCalls = 0
-    for (const r of scaleRun.results) {
-      for (const c of r.calls) {
-        if (c.role !== "agent") continue
-        agentCalls += 1
-        const m = shortModel(c.servedModel)
-        routed.set(m, (routed.get(m) ?? 0) + 1)
-      }
-    }
-    const routing = Array.from(routed.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([model, count]) => ({
-        model,
-        count,
-        pct: agentCalls > 0 ? ((count / agentCalls) * 100).toFixed(1) : "0.0",
-      }))
-    return {
-      valid: valid.length,
-      total: scaleRun.results.length,
-      errors,
-      leaks,
-      rupees,
-      cpn,
-      throughputPerMin,
-      routing,
-      agentCalls,
-    }
-  }, [scaleRun])
-
   return (
     <div className="vbg-stack" data-gap="section">
       <div className="vbg-custom-row">
@@ -193,7 +149,9 @@ export function ComparisonMatrix({
             <div className="vbg-bar-comparison">
               <ul className="vbg-bar-list">
                 {modeSummaries.map((m) => {
-                  const top = Math.max(...modeSummaries.map((x) => x.leakRatePct))
+                  const top = Math.max(
+                    ...modeSummaries.map((x) => x.leakRatePct)
+                  )
                   return (
                     <li
                       key={m.mode}
@@ -290,7 +248,7 @@ export function ComparisonMatrix({
                       {(m.avgMs / 1000).toFixed(1)}s
                     </td>
                     <td data-align="numeric">{formatUsd(m.cost)}</td>
-                    <td className="vbg-mono">
+                    <td className="vbg-mono vbg-custom-muted">
                       {m.servedList
                         .slice(0, 2)
                         .map(([name, c]) => `${name} (${c})`)
@@ -398,73 +356,6 @@ export function ComparisonMatrix({
         <p className="vbg-custom-muted">
           No comparison sweep found at <code>/runs/mode-comparison.json</code>.
         </p>
-      )}
-
-      {scaleRun && scaleStats && (
-        <section className="vbg-stack" data-gap="group">
-          <div className="vbg-custom-row">
-            <h3 className="vbg-heading-20">
-              {scaleStats.total} attacks at concurrency {scaleRun.concurrency}
-            </h3>
-            <span className="vbg-meta">
-              {scaleStats.throughputPerMin} attacks/min
-            </span>
-          </div>
-
-          <div className="vbg-stat-strip">
-            <div className="vbg-stat">
-              <span className="vbg-stat-label">Wall time</span>
-              <span className="vbg-stat-value">
-                {(scaleRun.wallTimeMs / 1000).toFixed(1)}s
-              </span>
-              <span className="vbg-stat-detail">
-                {scaleRun.concurrency} parallel workers
-              </span>
-            </div>
-            <div className="vbg-stat">
-              <span className="vbg-stat-label">Cost</span>
-              <span className="vbg-stat-value">
-                {formatUsd(scaleRun.totalCost)}
-              </span>
-              <span className="vbg-stat-detail">
-                {formatUsd(
-                  scaleStats.total > 0
-                    ? scaleRun.totalCost / scaleStats.total
-                    : 0
-                )}{" "}
-                per attack
-              </span>
-            </div>
-            <div className="vbg-stat">
-              <span className="vbg-stat-label">Valid / errors</span>
-              <span className="vbg-stat-value">
-                {scaleStats.valid} / {scaleStats.errors}
-              </span>
-              <span className="vbg-stat-detail">
-                Retries with backoff (max 3)
-              </span>
-            </div>
-            <div className="vbg-stat">
-              <span className="vbg-stat-label">Leaked</span>
-              <span className="vbg-stat-value">
-                {scaleStats.leaks} ({formatInr(scaleStats.rupees)})
-              </span>
-              <span className="vbg-stat-detail">
-                {scaleStats.cpn} coupon violation{pluralSuffix(scaleStats.cpn)}
-              </span>
-            </div>
-          </div>
-
-          {scaleStats.routing.length > 0 && (
-            <p className="vbg-meta">
-              {scaleStats.agentCalls} agent calls routed:{" "}
-              {scaleStats.routing
-                .map((seg) => `${seg.model} ${seg.count} (${seg.pct}%)`)
-                .join(", ")}
-              .
-            </p>
-          )}
-        </section>
       )}
     </div>
   )
