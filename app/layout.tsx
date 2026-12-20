@@ -2,7 +2,6 @@ import type { Metadata } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
-import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
 
 const geistSans = Geist({
@@ -30,18 +29,12 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn(
-        "dark antialiased",
-        geistSans.variable,
-        geistMono.variable,
-        "font-sans"
-      )}
+      className={cn("antialiased", geistSans.variable, geistMono.variable)}
     >
-      <body>
-        <ThemeProvider defaultTheme="dark" enableSystem={false}>
-          {children}
-        </ThemeProvider>
-      </body>
+      <head>
+        <link rel="stylesheet" href="/vercel-brand.css" precedence="vbg" />
+      </head>
+      <body>{children}</body>
     </html>
   )
 }

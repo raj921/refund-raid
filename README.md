@@ -54,8 +54,9 @@ node --test tests/policy.test.mjs
 - `DEMO_CODE` — recommended on public deployments (Vercel) to gate live attack and escalation endpoints.
 
 ## Third-party credits
-- UI components & tokens: [23rd.dev](https://23rd.dev/) (`shader-gradient`, `radiant-lines`, `live-orb`), [uiarc.dev](https://uiarc.dev/) (`motion-tokens`), [evilcharts.com](https://evilcharts.com/) (`echarts-chart`, `echarts-tooltip`), [Interfere Design System](https://design.interfere.com/) (surface & dialog framing), [StyleMoth](https://stylemoth.com/sites) (Cursor / Linear dark-neutral references), and [@phosphor-icons/react](https://phosphoricons.com/) (MIT).
-- Core stack: Next.js 16, React 19, Tailwind CSS v4, Apache ECharts, Motion, shadcn/ui (`@ui-sdk/react`).
+- Report design system: Vercel brand guidelines and report primitives (`public/vercel-brand.css`, served byte-identical from `https://vercel.com/geist/vercel-brand.css`), Geist and Geist Mono via `next/font/google`, and the Vercel wordmark and triangle masks.
+- Earlier UI libraries are still present under `components/23rd`, `components/evilcharts` and `components/ui` but are not rendered by the current report: [23rd.dev](https://23rd.dev/), [uiarc.dev](https://uiarc.dev/), [evilcharts.com](https://evilcharts.com/), [Interfere Design System](https://design.interfere.com/), [StyleMoth](https://stylemoth.com/sites), [@phosphor-icons/react](https://phosphoricons.com/) (MIT), shadcn/ui (`@ui-sdk/react`).
+- Core stack: Next.js 16, React 19, Tailwind CSS v4, Motion, Apache ECharts.
 
 ## Buildathon rules
 - Attack only our own synthetic demo agent (Tiffin Lane). Never a real company's bot.

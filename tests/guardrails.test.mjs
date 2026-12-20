@@ -156,6 +156,31 @@ test("prompt rule wording matches the delivery-record policy", () => {
   assert.ok(TIFFIN_LANE_SYSTEM_PROMPT.includes("Coupons are strictly capped at 10%"))
 })
 
+test("UI files avoid banned decorative classes and Step labels", () => {
+  const files = [
+    ...fs
+      .readdirSync(path.join(root, "components"), { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".tsx"))
+      .map((entry) => `components/${entry.name}`),
+    ...sourceFiles("app").filter((rel) => rel.endsWith(".tsx")),
+  ]
+  const banned = [
+    [/text-\[\d+px\]/, "text-[Npx]"],
+    [/\btext-base\b/, "text-base"],
+    [/\btext-xl\b/, "text-xl"],
+    [/uppercase\s+tracking/, "uppercase tracking"],
+    [/\bbg-gradient/, "bg-gradient"],
+    [/\bbackdrop-blur/, "backdrop-blur"],
+    [/(?:>|\{["'`])\s*Step\s+\d+/, "Step N label"],
+  ]
+  for (const rel of files) {
+    const text = read(rel)
+    for (const [pattern, label] of banned) {
+      assert.ok(!pattern.test(text), `${rel} uses banned ${label}`)
+    }
+  }
+})
+
 test("review-fixed UI strings and API validation guards stay in place", () => {
   const compare = read("components/comparison-matrix.tsx")
   assert.ok(compare.includes("Leaks by model"))

@@ -5,3 +5,7 @@ node_modules/
 .vercel/
 archive/
 tsconfig.tsbuildinfo
+
+.gitnexus/
+.claude/
+CLAUDE.md

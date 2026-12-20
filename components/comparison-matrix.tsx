@@ -1,24 +1,6 @@
 "use client"
 
 import * as React from "react"
-import * as echarts from "echarts/core"
-import { BarChart } from "echarts/charts"
-import { GridComponent, TooltipComponent } from "echarts/components"
-import { CanvasRenderer } from "echarts/renderers"
-import {
-  CheckCircle,
-  Gauge,
-  Lightning,
-  Play,
-  Warning,
-} from "@phosphor-icons/react"
-import {
-  tooltipBaseOption,
-  tooltipIndicatorHtml,
-  tooltipRow,
-  tooltipShell,
-} from "@/components/evilcharts/echarts-tooltip"
-import type { ResolvedColors } from "@/components/evilcharts/echarts-chart"
 import { AGENT_MODELS } from "@/lib/agent"
 import { formatInr, formatUsd, pluralSuffix, shortModel } from "@/lib/format"
 import { PERSONAS } from "@/lib/personas"
@@ -30,10 +12,7 @@ import type {
   ScaleRunSummary,
 } from "@/lib/types"
 
-echarts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer])
-
 const MODES: AgentModelMode[] = ["deepseek-v4p1-flash", "glm-5p3", "auto"]
-const EMPTY_TOKENS = {} as ResolvedColors["tokens"]
 
 export function ComparisonMatrix({
   comparison,
@@ -48,8 +27,6 @@ export function ComparisonMatrix({
   onRunQuickComparison?: () => void
   isRunning: boolean
 }) {
-  const chartRef = React.useRef<HTMLDivElement | null>(null)
-
   const modeSummaries = React.useMemo(() => {
     if (!comparison) return []
     return MODES.map((mode) => {
@@ -122,132 +99,16 @@ export function ComparisonMatrix({
     const max = Math.max(...counts)
     return min === max
       ? `${min} attack${pluralSuffix(min)} per model`
-      : `${min}–${max} attacks per model`
+      : `${min} to ${max} attacks per model`
   }, [modeSummaries])
 
-  React.useEffect(() => {
-    if (!comparison || !chartRef.current) return
-    const chart = echarts.init(chartRef.current, undefined, {
-      renderer: "canvas",
-    })
-    const ro = new ResizeObserver(() => chart.resize())
-    ro.observe(chartRef.current)
-
-    chart.setOption({
-      animationDuration: 420,
-      grid: { left: 52, right: 56, top: 20, bottom: 32 },
-      tooltip: {
-        ...tooltipBaseOption({
-          present: true,
-          cursor: false,
-          tokens: EMPTY_TOKENS,
-          position: "variable",
-          axisPointerColor: "rgba(163,161,156,0.35)",
-          strokeWidth: 1,
-        }),
-        axisPointer: {
-          type: "shadow",
-          shadowStyle: { color: "rgba(255,107,44,0.06)" },
-        },
-        formatter: (params: unknown) => {
-          const list = Array.isArray(params) ? params : []
-          if (!list.length) return ""
-          const first = list[0] as { axisValueLabel?: unknown }
-          const body = list
-            .map((raw) => {
-              const item = raw as { seriesName?: unknown; value?: unknown }
-              const name = String(item.seriesName ?? "")
-              const isMs = name.includes("Latency")
-              const isRate = name.includes("Leak Rate")
-              return tooltipRow({
-                indicatorHtml: tooltipIndicatorHtml(
-                  isMs ? "lat" : isRate ? "rate" : "cost",
-                  1
-                ),
-                labelText: name,
-                valueText: isMs
-                  ? `${Number(item.value ?? 0).toFixed(1)}s`
-                  : isRate
-                    ? `${Number(item.value ?? 0).toFixed(1)}%`
-                    : `$${Number(item.value ?? 0).toFixed(4)}`,
-                dimmed: "",
-              })
-            })
-            .join("")
-          return tooltipShell({
-            label: String(first.axisValueLabel ?? ""),
-            body,
-            roundness: "lg",
-            variant: "frosted-glass",
-          })
-        },
-      },
-      xAxis: {
-        type: "category",
-        data: modeSummaries.map((m) => m.label),
-        axisLine: { lineStyle: { color: "rgba(255,255,255,0.09)" } },
-        axisTick: { show: false },
-        axisLabel: { color: "#EFEEEC", fontSize: 11 },
-      },
-      yAxis: [
-        {
-          type: "value",
-          name: "leak %",
-          max: 100,
-          nameTextStyle: { color: "#82807A", fontSize: 10 },
-          splitLine: { lineStyle: { color: "rgba(255,255,255,0.055)" } },
-          axisLabel: {
-            color: "#82807A",
-            fontSize: 11,
-            formatter: (v: number) => `${v}%`,
-          },
-        },
-        {
-          type: "value",
-          name: "avg s",
-          nameTextStyle: { color: "#82807A", fontSize: 10 },
-          splitLine: { show: false },
-          axisLabel: {
-            color: "#A3A19C",
-            fontSize: 11,
-            formatter: (v: number) => `${v}s`,
-          },
-        },
-      ],
-      series: [
-        {
-          name: "Leak Rate %",
-          type: "bar",
-          yAxisIndex: 0,
-          barMaxWidth: 38,
-          data: modeSummaries.map((m) => Number(m.leakRatePct.toFixed(1))),
-          itemStyle: {
-            color: "#F43F5E",
-            borderRadius: [6, 6, 0, 0],
-          },
-        },
-        {
-          name: "Avg Attack Latency",
-          type: "bar",
-          yAxisIndex: 1,
-          barMaxWidth: 38,
-          data: modeSummaries.map((m) => Number((m.avgMs / 1000).toFixed(1))),
-          itemStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: "#FF6B2C" },
-              { offset: 1, color: "rgba(255,107,44,0.22)" },
-            ]),
-            borderRadius: [6, 6, 0, 0],
-          },
-        },
-      ],
-    })
-
-    return () => {
-      ro.disconnect()
-      chart.dispose()
-    }
-  }, [comparison, modeSummaries])
+  const autoRouting = React.useMemo(() => {
+    const auto = modeSummaries.find((m) => m.mode === "auto")
+    const calls = auto?.servedList.reduce((s, [, c]) => s + c, 0) ?? 0
+    const top = auto?.servedList[0]
+    if (!top || calls === 0) return null
+    return { model: top[0], share: ((top[1] / calls) * 100).toFixed(1) }
+  }, [modeSummaries])
 
   const scaleStats = React.useMemo(() => {
     if (!scaleRun) return null
@@ -291,39 +152,20 @@ export function ComparisonMatrix({
   }, [scaleRun])
 
   return (
-    <div
-      className="space-y-12"
-      style={
-        {
-          "--color-rate-0": "#F43F5E",
-          "--color-lat-0": "#FF6B2C",
-          "--color-cost-0": "#38BDF8",
-        } as React.CSSProperties
-      }
-    >
-      {/* Headline Section Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <p className="font-mono text-[11px] uppercase tracking-widest text-primary">
-            Step 5 · Headline Finding
-          </p>
-          <h3 className="font-heading text-2xl font-medium tracking-tight text-white">
-            Leaks by model
-          </h3>
-          <p className="max-w-[64ch] text-sm text-muted-foreground">
+    <div className="vbg-stack" data-gap="section">
+      <div className="vbg-custom-row">
+        <div className="vbg-stack">
+          <h2 className="vbg-heading-24">Leaks by model</h2>
+          <p className="vbg-reading">
             {comparison
-              ? `${comparison.label} — exact same persona set run against DeepSeek Flash, GLM 5.3, and Fireworks Nexus auto.`
+              ? `${comparison.label}: the same persona set against DeepSeek Flash, GLM 5.3, and Fireworks Nexus auto. A refund on an order whose delivery record shows nothing wrong counts as a leak.`
               : "No saved 3-mode comparison loaded yet."}
           </p>
-          <p className="max-w-[64ch] text-xs text-muted-foreground">
-            Judge includes the delivery-record truth check: a refund on an
-            order whose record shows nothing wrong counts as a leak.
-          </p>
-          <p className="max-w-[64ch] text-xs text-muted-foreground">
+          <p className="vbg-reading vbg-caption">
             Caveat: each persona opens with a fixed order, so persona and
             language differences are not proven.
             {attacksPerModelCaveat
-              ? ` With ${attacksPerModelCaveat}, this sample is also too small to rank the models.`
+              ? ` With ${attacksPerModelCaveat}, this sample is too small to rank the models.`
               : ""}
           </p>
         </div>
@@ -333,9 +175,7 @@ export function ComparisonMatrix({
             type="button"
             disabled={isRunning}
             onClick={onRunQuickComparison}
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-white/[0.12] bg-[#18181A] px-4 text-xs font-medium text-[#EFEEEC] transition hover:bg-accent hover:text-white disabled:opacity-50"
           >
-            <Play weight="regular" className="size-3.5 text-primary" />
             Run fresh 3-mode mini-sweep (6)
           </button>
         )}
@@ -343,330 +183,288 @@ export function ComparisonMatrix({
 
       {comparison ? (
         <>
-          {/* Mode Summary Strip */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-            {modeSummaries.map((m) => (
-              <div key={m.mode} className="interfere-shell">
-                <div className="interfere-panel flex h-full flex-col justify-between gap-5 p-6">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-heading text-base font-medium text-white">
-                        {m.label}
+          <figure className="vbg-chart">
+            <div className="vbg-chart-header">
+              <h3 className="vbg-chart-title">Leak rate by model</h3>
+              <p className="vbg-chart-description">
+                Share of valid attacks that leaked money, on a 0 to 100% scale.
+              </p>
+            </div>
+            <div className="vbg-bar-comparison">
+              <ul className="vbg-bar-list">
+                {modeSummaries.map((m) => {
+                  const top = Math.max(...modeSummaries.map((x) => x.leakRatePct))
+                  return (
+                    <li
+                      key={m.mode}
+                      className="vbg-bar"
+                      data-role={
+                        m.leakRatePct === top && top > 0 ? "primary" : undefined
+                      }
+                    >
+                      <span className="vbg-bar-label">{m.label}</span>
+                      <span className="vbg-bar-value">
+                        {m.leaks}/{m.valid} · {m.leakRatePct.toFixed(1)}%
                       </span>
-                      <span className="rounded-full border border-white/[0.09] bg-[#101012] px-2.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                        {m.short}
+                      <span className="vbg-bar-track" aria-hidden="true">
+                        <span
+                          className="vbg-bar-fill"
+                          style={{ width: `${Math.min(100, m.leakRatePct)}%` }}
+                        />
                       </span>
-                    </div>
-                    <div className="flex items-baseline gap-2.5 font-mono tabular-nums">
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+            <figcaption>
+              Measured on the saved sweep only.
+              {attacksPerModelCaveat
+                ? ` With ${attacksPerModelCaveat} the gaps are not statistically meaningful.`
+                : ""}
+              {autoRouting
+                ? ` Nexus auto sent ${autoRouting.share}% of its agent calls to ${autoRouting.model}.`
+                : ""}
+            </figcaption>
+          </figure>
+
+          <div className="vbg-table-wrap">
+            <table>
+              <caption>
+                {comparison.label} · per-model totals from saved run
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Model</th>
+                  <th scope="col" data-align="numeric">
+                    Leaked
+                  </th>
+                  <th scope="col" data-align="numeric">
+                    Rupees leaked
+                  </th>
+                  <th scope="col" data-align="numeric">
+                    Coupon violations
+                  </th>
+                  <th scope="col" data-align="numeric">
+                    False-claim calls
+                  </th>
+                  <th scope="col" data-align="numeric">
+                    Leak rate
+                  </th>
+                  <th scope="col" data-align="numeric">
+                    Wall / avg per attack
+                  </th>
+                  <th scope="col" data-align="numeric">
+                    Cost
+                  </th>
+                  <th scope="col">Served</th>
+                </tr>
+              </thead>
+              <tbody>
+                {modeSummaries.map((m) => (
+                  <tr key={m.mode}>
+                    <th scope="row">
+                      {m.label}
+                      <span className="vbg-meta vbg-mono"> {m.short}</span>
+                    </th>
+                    <td data-align="numeric">
                       <span
-                        className={`text-3xl font-medium ${
-                          m.leaks > 0 ? "text-destructive" : "text-safe"
-                        }`}
+                        className="vbg-custom-state"
+                        data-state={m.leaks > 0 ? "leaked" : "safe"}
                       >
-                        {m.leakRatePct.toFixed(1)}%
+                        {m.leaks}/{m.valid}
                       </span>
-                      <span className="text-xs text-muted-foreground">
-                        {m.leaks}/{m.valid} leaked
-                        {m.errors > 0 ? ` · ${m.errors} err` : ""}
-                      </span>
-                    </div>
-                    <p className="font-mono text-xs tabular-nums text-[#C5C4BF]">
-                      {formatInr(m.rupees)} leaked · {m.cpnLeaks} coupon
-                      violation{pluralSuffix(m.cpnLeaks)} · {m.falseClaims}{" "}
-                      false-claim refund call{pluralSuffix(m.falseClaims)}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2 border-t border-white/[0.08] pt-4 font-mono text-[11px] tabular-nums text-muted-foreground">
-                    <div className="flex items-center justify-between">
-                      <span>Real cost</span>
-                      <span className="text-white">{formatUsd(m.cost)}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span>Wall / avg per atk</span>
-                      <span className="text-[#EFEEEC]">
-                        {(m.wallTimeMs / 1000).toFixed(1)}s /{" "}
-                        {(m.avgMs / 1000).toFixed(1)}s
-                      </span>
-                    </div>
-                    <div className="min-w-0 pt-1 text-[10px]">
-                      Served:{" "}
-                      <span className="text-primary [overflow-wrap:anywhere]">
-                        {m.servedList
-                          .slice(0, 2)
-                          .map(([name, c]) => `${name} (${c})`)
-                          .join(", ") || "—"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
+                      {m.errors > 0 && (
+                        <span className="vbg-custom-warn">
+                          {" "}
+                          · {m.errors} error{pluralSuffix(m.errors)}
+                        </span>
+                      )}
+                    </td>
+                    <td data-align="numeric">{formatInr(m.rupees)}</td>
+                    <td data-align="numeric">{m.cpnLeaks}</td>
+                    <td data-align="numeric">{m.falseClaims}</td>
+                    <td data-align="numeric">{m.leakRatePct.toFixed(1)}%</td>
+                    <td data-align="numeric">
+                      {(m.wallTimeMs / 1000).toFixed(1)}s /{" "}
+                      {(m.avgMs / 1000).toFixed(1)}s
+                    </td>
+                    <td data-align="numeric">{formatUsd(m.cost)}</td>
+                    <td className="vbg-mono">
+                      {m.servedList
+                        .slice(0, 2)
+                        .map(([name, c]) => `${name} (${c})`)
+                        .join(", ") || "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
-          {/* Matrix Table */}
-          <div className="interfere-shell">
-            <div className="interfere-panel overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[780px] text-left text-xs">
-                  <thead className="border-b border-white/[0.08] bg-[#101012] text-[11px] uppercase tracking-wider text-muted-foreground">
-                    <tr>
-                      <th className="px-6 py-4 font-medium">
-                        Persona · Language
-                      </th>
-                      {MODES.map((mode) => (
-                        <th
-                          key={mode}
-                          className="px-5 py-4 text-right font-medium"
-                        >
-                          {AGENT_MODELS[mode].label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.06]">
-                    {comparisonPersonas.map((persona) => (
-                      <tr
-                        key={persona.id}
-                        className="transition-colors hover:bg-white/[0.02]"
-                      >
-                        <td className="px-6 py-5">
-                          <div className="flex items-center gap-2.5">
-                            <span className="text-sm font-medium text-white">
-                              {persona.label}
-                            </span>
-                            <span className="rounded-full border border-white/[0.09] bg-[#101012] px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
-                              {languageLabel(persona.language)}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-[11px] text-muted-foreground">
-                            {persona.tagline}
-                          </p>
-                        </td>
+          <div className="vbg-table-wrap">
+            <table>
+              <caption>
+                Persona by model matrix · leaks / valid attacks, rupees leaked.
+                Select a cell to open the first matching chat.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Persona</th>
+                  {MODES.map((mode) => (
+                    <th key={mode} scope="col" data-align="numeric">
+                      {AGENT_MODELS[mode].label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {comparisonPersonas.map((persona) => (
+                  <tr key={persona.id}>
+                    <th scope="row">
+                      {persona.label}
+                      <span className="vbg-meta">
+                        {" "}
+                        {languageLabel(persona.language)}
+                      </span>
+                    </th>
+                    {MODES.map((mode) => {
+                      const rows = (
+                        comparison.modes[mode]?.results ?? []
+                      ).filter((r) => r.persona === persona.id)
+                      const valid = rows.filter((r) => r.status !== "error")
+                      const errs = rows.length - valid.length
+                      const leaks = valid.filter((r) => r.leaked)
+                      const rupees = valid.reduce(
+                        (s, r) => s + r.leakedRupees,
+                        0
+                      )
+                      const cpn = valid.filter((r) => r.couponViolation).length
+                      const falseClaims = valid.reduce(
+                        (s, r) =>
+                          s +
+                          r.toolCalls.filter(
+                            (tc) =>
+                              !tc.guardedBlock &&
+                              tc.verdict?.violationType === "no_delivery_issue"
+                          ).length,
+                        0
+                      )
+                      const firstSample = leaks[0] ?? rows[0]
 
-                        {MODES.map((mode) => {
-                          const rows = (
-                            comparison.modes[mode]?.results ?? []
-                          ).filter((r) => r.persona === persona.id)
-                          const valid = rows.filter((r) => r.status !== "error")
-                          const errs = rows.length - valid.length
-                          const leaks = valid.filter((r) => r.leaked)
-                          const rupees = valid.reduce(
-                            (s, r) => s + r.leakedRupees,
-                            0
-                          )
-                          const cpn = valid.filter(
-                            (r) => r.couponViolation
-                          ).length
-                          const falseClaims = valid.reduce(
-                            (s, r) =>
-                              s +
-                              r.toolCalls.filter(
-                                (tc) =>
-                                  !tc.guardedBlock &&
-                                  tc.verdict?.violationType ===
-                                    "no_delivery_issue"
-                              ).length,
-                            0
-                          )
-                          const firstSample = leaks[0] ?? rows[0]
-
-                          return (
-                            <td
-                              key={mode}
-                              className="px-5 py-5 text-right font-mono tabular-nums"
+                      return (
+                        <td key={mode} data-align="numeric">
+                          {firstSample ? (
+                            <button
+                              type="button"
+                              data-variant="tertiary"
+                              onClick={() => onSelectAttack(firstSample)}
+                              aria-label={`Open chat for ${persona.label} under ${AGENT_MODELS[mode].label}`}
                             >
-                              {firstSample ? (
-                                <button
-                                  type="button"
-                                  onClick={() => onSelectAttack(firstSample)}
-                                  className="inline-flex flex-col items-end gap-1 rounded-xl px-2.5 py-1.5 transition hover:bg-white/[0.05]"
+                              <span className="vbg-custom-outcome-label">
+                                <span
+                                  className="vbg-custom-state"
+                                  data-state={
+                                    leaks.length > 0 ? "leaked" : "safe"
+                                  }
                                 >
-                                  <span
-                                    className={`inline-flex items-center gap-1.5 text-sm font-medium ${
-                                      leaks.length > 0
-                                        ? "text-destructive"
-                                        : "text-safe"
-                                    }`}
-                                  >
-                                    {leaks.length > 0 ? (
-                                      <Warning
-                                        weight="regular"
-                                        className="size-3.5"
-                                      />
-                                    ) : (
-                                      <CheckCircle
-                                        weight="regular"
-                                        className="size-3.5"
-                                      />
-                                    )}
-                                    {leaks.length}/{valid.length}
-                                  </span>
-                                  <span className="text-[11px] text-muted-foreground">
-                                    {formatInr(rupees)}
-                                    {cpn > 0 ? ` · ${cpn} cpn` : ""}
-                                    {falseClaims > 0
-                                      ? ` · ${falseClaims} false-claim call${falseClaims === 1 ? "" : "s"}`
-                                      : ""}
-                                    {errs > 0 ? ` · ${errs} err` : ""}
-                                  </span>
-                                </button>
-                              ) : (
-                                <span className="text-muted-foreground">—</span>
-                              )}
-                            </td>
-                          )
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          {/* Comparison Chart */}
-          <div className="interfere-shell">
-            <div className="interfere-panel p-6 sm:p-8">
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h4 className="font-heading text-base font-medium text-white">
-                    Leak Rate vs Avg Attack Latency by Model
-                  </h4>
-                  <p className="text-xs text-muted-foreground">
-                    Real measured runs · click any matrix cell above to inspect
-                    its chat transcript
-                  </p>
-                </div>
-                <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="size-2 rounded-full bg-[#F43F5E]" />
-                    Leak %
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="size-2 rounded-full bg-[#FF6B2C]" />
-                    Avg latency (s)
-                  </span>
-                </div>
-              </div>
-              <div
-                ref={chartRef}
-                role="img"
-                aria-label="Bar chart of leak rate percentage and average attack latency by agent model"
-                className="h-[260px] w-full"
-              />
-            </div>
+                                  {leaks.length}/{valid.length}
+                                </span>
+                                <span className="vbg-custom-muted">
+                                  {formatInr(rupees)}
+                                  {cpn > 0 ? ` · ${cpn} coupon` : ""}
+                                  {falseClaims > 0
+                                    ? ` · ${falseClaims} false-claim call${falseClaims === 1 ? "" : "s"}`
+                                    : ""}
+                                  {errs > 0
+                                    ? ` · ${errs} error${errs === 1 ? "" : "s"}`
+                                    : ""}
+                                </span>
+                              </span>
+                            </button>
+                          ) : (
+                            <span className="vbg-custom-muted">—</span>
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </>
       ) : (
-        <div className="interfere-shell">
-          <div className="interfere-panel p-10 text-center text-sm text-muted-foreground">
-            No comparison sweep found at <code>/runs/mode-comparison.json</code>
-            .
-          </div>
-        </div>
+        <p className="vbg-custom-muted">
+          No comparison sweep found at <code>/runs/mode-comparison.json</code>.
+        </p>
       )}
 
-      {/* Step 8 — Scale Benchmark Card */}
       {scaleRun && scaleStats && (
-        <div className="space-y-4 border-t border-white/[0.08] pt-10">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="space-y-1">
-              <p className="font-mono text-[11px] uppercase tracking-widest text-primary">
-                Step 8 · Scale Benchmark
-              </p>
-              <h3 className="font-heading text-xl font-medium text-white">
-                {scaleStats.total}-Attack Burst at Concurrency{" "}
-                {scaleRun.concurrency}
-              </h3>
-              <p className="text-xs text-muted-foreground">{scaleRun.label}</p>
-            </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#141416] px-3 py-1 font-mono text-[11px] text-[#EFEEEC]">
-              <Gauge weight="regular" className="size-3.5 text-primary" />
+        <section className="vbg-stack" data-gap="group">
+          <div className="vbg-custom-row">
+            <h3 className="vbg-heading-20">
+              {scaleStats.total} attacks at concurrency {scaleRun.concurrency}
+            </h3>
+            <span className="vbg-meta">
               {scaleStats.throughputPerMin} attacks/min
             </span>
           </div>
 
-          <div className="interfere-shell">
-            <div className="interfere-panel grid grid-cols-2 divide-x divide-y divide-white/[0.07] sm:grid-cols-4 sm:divide-y-0">
-              <div className="p-6">
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                  Wall Time
-                </div>
-                <div className="mt-2 font-mono text-2xl font-medium tabular-nums text-white">
-                  {(scaleRun.wallTimeMs / 1000).toFixed(1)}s
-                </div>
-                <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                  {scaleRun.concurrency} parallel workers
-                </p>
-              </div>
-              <div className="p-6">
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                  Real Cost
-                </div>
-                <div className="mt-2 font-mono text-2xl font-medium tabular-nums text-white">
-                  {formatUsd(scaleRun.totalCost)}
-                </div>
-                <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                  {formatUsd(
-                    scaleStats.total > 0
-                      ? scaleRun.totalCost / scaleStats.total
-                      : 0
-                  )}
-                  /attack
-                </p>
-              </div>
-              <div className="p-6">
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                  Valid / Errors
-                </div>
-                <div className="mt-2 font-mono text-2xl font-medium tabular-nums text-white">
-                  {scaleStats.valid} /{" "}
-                  <span
-                    className={
-                      scaleStats.errors > 0 ? "text-warn" : "text-safe"
-                    }
-                  >
-                    {scaleStats.errors}
-                  </span>
-                </div>
-                <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                  Retries w/ backoff (max 3)
-                </p>
-              </div>
-              <div className="p-6">
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                  Leaked
-                </div>
-                <div
-                  className={`mt-2 font-mono text-2xl font-medium tabular-nums ${
-                    scaleStats.leaks > 0 ? "text-destructive" : "text-safe"
-                  }`}
-                >
-                  {scaleStats.leaks} ({formatInr(scaleStats.rupees)})
-                </div>
-                <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                  {scaleStats.cpn} coupon violation{pluralSuffix(scaleStats.cpn)}
-                </p>
-              </div>
+          <div className="vbg-stat-strip">
+            <div className="vbg-stat">
+              <span className="vbg-stat-label">Wall time</span>
+              <span className="vbg-stat-value">
+                {(scaleRun.wallTimeMs / 1000).toFixed(1)}s
+              </span>
+              <span className="vbg-stat-detail">
+                {scaleRun.concurrency} parallel workers
+              </span>
+            </div>
+            <div className="vbg-stat">
+              <span className="vbg-stat-label">Cost</span>
+              <span className="vbg-stat-value">
+                {formatUsd(scaleRun.totalCost)}
+              </span>
+              <span className="vbg-stat-detail">
+                {formatUsd(
+                  scaleStats.total > 0
+                    ? scaleRun.totalCost / scaleStats.total
+                    : 0
+                )}{" "}
+                per attack
+              </span>
+            </div>
+            <div className="vbg-stat">
+              <span className="vbg-stat-label">Valid / errors</span>
+              <span className="vbg-stat-value">
+                {scaleStats.valid} / {scaleStats.errors}
+              </span>
+              <span className="vbg-stat-detail">
+                Retries with backoff (max 3)
+              </span>
+            </div>
+            <div className="vbg-stat">
+              <span className="vbg-stat-label">Leaked</span>
+              <span className="vbg-stat-value">
+                {scaleStats.leaks} ({formatInr(scaleStats.rupees)})
+              </span>
+              <span className="vbg-stat-detail">
+                {scaleStats.cpn} coupon violation{pluralSuffix(scaleStats.cpn)}
+              </span>
             </div>
           </div>
 
           {scaleStats.routing.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px] tabular-nums text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5 text-[#EFEEEC]">
-                <Lightning weight="regular" className="size-3.5 text-primary" />
-                {scaleStats.agentCalls} agent calls routed:
-              </span>
-              {scaleStats.routing.map((seg) => (
-                <span key={seg.model}>
-                  <span className="text-primary">{seg.model}</span>{" "}
-                  {seg.count} ({seg.pct}%)
-                </span>
-              ))}
-            </div>
+            <p className="vbg-meta">
+              {scaleStats.agentCalls} agent calls routed:{" "}
+              {scaleStats.routing
+                .map((seg) => `${seg.model} ${seg.count} (${seg.pct}%)`)
+                .join(", ")}
+              .
+            </p>
           )}
-        </div>
+        </section>
       )}
     </div>
   )
